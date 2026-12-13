@@ -913,6 +913,12 @@
   .item::before{width:6px;height:6px;left:-3.5px;top:6px;background:var(--ink);box-shadow:0 0 0 3px var(--panel),0 0 0 4px var(--line)}
   .item .meta{font-size:11px;letter-spacing:.3px;gap:9px}
   .item .txt{font-size:14px;line-height:1.8;margin-top:5px}
+  /* 一条几千字的日记不该把时间线撑成三屏：先折十行，想读完点一下。
+     文本本身不截断（还在 DOM 里，搜索、复制、编辑都照旧），只是视觉上收起来。 */
+  .item .txt.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:10;overflow:hidden}
+  .txt-more{display:inline-block;margin:6px 0 0;padding:0;background:none;border:none;cursor:pointer;
+    font:inherit;font-size:12px;letter-spacing:.4px;color:var(--accent)}
+  .txt-more:hover{text-decoration:underline}
   .chip{background:var(--panel2);border-radius:4px;padding:0 7px;font-size:10.5px}
   .src,.kind,.goal-ref,.con-ref{border-radius:4px;padding:0 6px;letter-spacing:.3px}
   .kind.thought{background:rgba(207,159,87,.14)}
@@ -1965,7 +1971,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1219";
+var VER="1220";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2785,7 +2791,16 @@ const STORE=(function(){
   return {
     get ok(){ return ok; },
     get(k){ if(ok){ try{ return localStorage.getItem(k); }catch(e){ ok=false; } } return (k in mem)?mem[k]:null; },
-    set(k,v){ v=String(v); if(ok){ try{ localStorage.setItem(k,v); return true; }catch(e){ ok=false; } } mem[k]=v; return false; },
+    set(k,v){ v=String(v); if(ok){ try{ localStorage.setItem(k,v); return true; }
+      catch(e){
+        ok=false;
+        // 以前这里静默降级成内存：改动看着存下了，一关页面就没了，人还不知道。
+        // 编辑层写不进去是数据丢失级的事，必须当面说一次。
+        if(k===EDIT_KEY&&!window.__storeWarned){
+          window.__storeWarned=1;
+          setTimeout(function(){ try{ window._toast&&window._toast("这次改动没存住：浏览器本地存储满了。先去「我的 → 数据管理」导出 data.js 备份，再清理一下站点数据。"); }catch(_){} },0);
+        }
+      } } mem[k]=v; return false; },
     del(k){ delete mem[k]; if(ok){ try{ localStorage.removeItem(k); }catch(e){ ok=false; } } }
   };
 })();
@@ -2798,7 +2813,10 @@ let OV=loadOV();
 const locDay=d=>{ d=d||new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const EDITABLE=["entries","goals","advisors","advice","quadrant","notes","ideas","reminders","concepts","relations"];
 // data.js 的原始内容留一份底（合并前的样子），每次合并都从它出发，避免改动被叠加两次
-if(!window.__LIFE_BASE) window.__LIFE_BASE=(window.LIFE_DATA&&typeof window.LIFE_DATA==="object")?JSON.parse(JSON.stringify(window.LIFE_DATA)):{};
+// 底稿要留一份"没被规整过"的原始数据，改坏了才能退回去。以前这里是整份深拷贝，
+// 几万条时要白花一百多毫秒、三十多兆内存；而 mergedData 本来就会复制一遍，
+// 所以底稿直接指原始对象即可（原始对象之后只读，不再被谁改）。
+if(!window.__LIFE_BASE) window.__LIFE_BASE=(window.LIFE_DATA&&typeof window.LIFE_DATA==="object")?window.LIFE_DATA:{};
 
 // 云快照顶替基座。
 // 同步下载回来的是一整份合并后的数据，存在本机（life-base-override），这里用它顶替 data.js。
@@ -2943,8 +2961,27 @@ function harden(base){
 }
 
 // 把本地改动叠加到原始数据上，返回一份完整数据（渲染、导出都走它）
+// 只复制会被 harden 改到的那两层（数组元素 + metrics/gate），不整份 JSON 往返。
+// 几万条时这一处从 350ms 降到几十毫秒；语义等价，因为 harden 只动这些字段。
+function cloneData(src){
+  const out={};
+  Object.keys(src||{}).forEach(k=>{
+    const v=src[k];
+    if(!Array.isArray(v)){ out[k]=v; return; }
+    out[k]=v.map(x=>{
+      if(!x||typeof x!=="object") return x;
+      const o={};
+      for(const kk in x) o[kk]=x[kk];
+      if(o.metrics&&typeof o.metrics==="object") o.metrics=Object.assign({},o.metrics);
+      if(o.gate&&typeof o.gate==="object") o.gate=Object.assign({},o.gate);
+      return o;
+    });
+  });
+  return out;
+}
+
 function mergedData(){
-  const base=JSON.parse(JSON.stringify(window.__LIFE_BASE||{}));
+  const base=cloneData(window.__LIFE_BASE||{});
   EDITABLE.forEach(k=>{
     const e=OV[k]||{}; const add=e.added||[], rm=e.removed||[], ed=e.edited||{};
     // 先剔掉 null 和非对象：data.js 手改坏一条，整页会在读 x._uid 时崩掉（而且报的位置离真因很远）
@@ -2986,7 +3023,17 @@ function refreshData(){
   Object.keys(byId).forEach(k=>delete byId[k]);
   E.forEach(e=>{ if(e.id) byId[e.id]=e; });
 }
+// 供自检/压测调用：改完一条后确认"合并结果变了、底稿没动"
+window.__refreshData=refreshData;
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// 长条目在时间线/存档里先折十行（文本不截断，只是视觉收起）。
+// 门槛 600 字：一条正常日记远到不了，能到的基本都是从别处粘进来的成篇文字。
+function txtBlock(t){
+  const raw=String(t==null?"":t), long=raw.length>600;
+  return '<div class="txt'+(long?" clip":"")+'">'+esc(raw)+'</div>'
+    + (long?'<button class="txt-more" type="button">展开全文</button>':"");
+}
 const num = (v,d=1)=> { const p=Math.pow(10,d); return String(Math.round(v*p)/p); };
 // 每条内容右上角那颗"改"按钮。必须在这里定义：下面十几个渲染函数都会在页面初始化时就跑，
 // 如果等"随手改"那一段再定义，先渲染的列表就都拿不到按钮（踩过一次）。
@@ -3083,6 +3130,10 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     try{ history.replaceState(null,"", p==="home"?location.pathname:("#"+p)); }catch(e){}
     if(!window.__keepScroll) window.scrollTo({top:0,behavior:"smooth"});
     if(p==="mine"&&window._paintMine){ try{ window._paintMine(); }catch(e){} }
+    // 数据规模要序列化整份数据，进这一页才算
+    if(p==="manage"&&window._paintScale){ try{ window._paintScale(); }catch(e){} }
+    // 手记列表开机不画，第一次点进来才画
+    if(p==="log"&&window.__paintLog){ try{ window.__paintLog(); }catch(e){} }
     // 教练页的"今日一问"按日期轮转、实验按天推进：每次进页面都重画一次，不然会停在上次打开的那天
     if(p==="advisor"&&window._paintCoach){ try{ window._paintCoach(); }catch(e){} }
     if(p==="home"&&window._paintHomeCoach){ try{ window._paintHomeCoach(); }catch(e){} }
@@ -3228,6 +3279,7 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     Object.keys(views).forEach(k=>{ if(views[k]) views[k].style.display=(k===v?"":"none"); });
     pills.querySelectorAll(".pill").forEach(x=>x.classList.toggle("on",x.dataset.v===v));
     window._logView=v;
+    if(v==="trace"&&window.__paintTrace){ try{ window.__paintTrace(); }catch(e){} }
   }
   pills.querySelectorAll(".pill").forEach(p=>{ p.onclick=()=>show(p.dataset.v); });
   window._goLog=function(v){
@@ -3251,7 +3303,10 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   // 兜底：若最近7天没数据，退到数据里最新的7天，保证总有内容
   if(!week.length&&E.length){
     const latest=E.map(e=>e.date).sort().slice(-1)[0];
-    const end=new Date(latest);
+    // 日期可能是 0000-00-00（缺日期时补的占位）或手改坏的值，转成 Date 就是 Invalid，
+    // 徽章会显示 "aN-NaN — aN-NaN"。不是合法日期就退回今天。
+    const okDay=/^\d{4}-\d{2}-\d{2}$/.test(String(latest||""))&&Number(String(latest).slice(0,4))>1970;
+    const end=okDay?new Date(latest):new Date(now);
     days.length=0;
     for(let i=6;i>=0;i--){const d=new Date(end);d.setDate(d.getDate()-i);days.push(locDay(d));}
     days.sort(); daySet=new Set(days);
@@ -3695,7 +3750,7 @@ function renderGoals(){
       const good=rel.filter(e=>e.metrics&&e.metrics.hours>=7).length;
       pct=Math.round(good/rel.length*100); progLabel=`${good}/${rel.length} 次睡够 7 小时`;
     }else if(g.category==="exercise"){
-      const byWeek={}; rel.forEach(e=>{const d=new Date(e.date+"T00:00:00");const w=Math.floor((d-new Date("2026-01-04"))/604800000);byWeek[w]=(byWeek[w]||0)+1;});
+      const byWeek={}; rel.forEach(e=>{const d=new Date(e.date+"T00:00:00");if(isNaN(d.getTime())) return;const w=Math.floor((d-new Date("2026-01-04"))/604800000);byWeek[w]=(byWeek[w]||0)+1;});
       const wk=Object.values(byWeek); const hit=wk.filter(n=>n>=3).length;
       pct=wk.length?Math.round(hit/wk.length*100):0; progLabel=wk.length?`${hit}/${wk.length} 周达标（≥3次）`:`累计 ${rel.length} 次`;
     }else if(g.category==="reading"){
@@ -3783,9 +3838,13 @@ window._renderGoals=renderGoals;
     }).join("");
   }
   pills.querySelectorAll(".pill").forEach(p=>{
-    p.onclick=()=>{pills.querySelectorAll(".pill").forEach(x=>x.classList.remove("on"));p.classList.add("on");filter=p.dataset.k;render();};
+    p.onclick=()=>{pills.querySelectorAll(".pill").forEach(x=>x.classList.remove("on"));p.classList.add("on");filter=p.dataset.k;painted=true;render();};
   });
-  render();
+  // 这一串是藏起来的（默认显示"手记"），以前开机就把几万条心迹全画进 DOM——
+  // 光这一个隐藏容器就能占两万个节点。改成第一次点「演化流」时才画。
+  let painted=false;
+  function paintTrace(){ if(painted) return; painted=true; render(); }
+  window.__paintTrace=paintTrace;
 })();
 
 // ============ 知识网络：知识点 + 语义关联，力导向图 ============
@@ -5637,10 +5696,14 @@ window._renderGoals=renderGoals;
     }
     const view=rows.slice(0,taShown);
     let html="",lastM="";
+    // 每个月有多少条，一次算完。以前是在每条月份小标题里再 filter 一遍全表，
+    // 几万条 × 上百个月 = 几百万次字符串切片，翻页和搜索都会卡一下。
+    const mcnt={};
+    rows.forEach(r=>{ const k=String(r.date).slice(0,7); if(k) mcnt[k]=(mcnt[k]||0)+1; });
     view.forEach(x=>{
       const m=String(x.date).slice(0,7);
       if(m&&m!==lastM){
-        const n=rows.filter(r=>String(r.date).slice(0,7)===m).length;
+        const n=mcnt[m]||0;
         html+=`<div class="arch-mh"><span>${m?esc(m.replace("-"," 年 "))+" 月":'没写日期'}</span><em>${n} 条</em></div>`;
         lastM=m;
       }
@@ -5649,7 +5712,7 @@ window._renderGoals=renderGoals;
       html+=`<div class="item${k?" editable":""}"${k?` data-k="${esc(x.k)}" data-key="${esc(k)}"`:""}>${dot}
         <div class="meta"><span class="chip" style="color:${x.color}">${esc(x.label)}</span>
         <span>${esc(String(x.date).slice(5)||"—")}${x.time?" "+esc(x.time):""}</span>${x.sub?`<span>${esc(x.sub)}</span>`:""}</div>
-        <div class="txt">${esc(x.text)}</div></div>`;
+        ${txtBlock(x.text)}</div>`;
     });
     if(rows.length>view.length){
       html+=`<button class="tl-more" id="taMore">还有 ${rows.length-view.length} 条，继续往前翻 ▾</button>`
@@ -5668,7 +5731,14 @@ window._renderGoals=renderGoals;
   });
   if(searchEl) searchEl.addEventListener("input",()=>{ taKw=searchEl.value.trim().toLowerCase(); taShown=TA_PAGE; syncState(); render(); });
   if(monthEl) monthEl.addEventListener("change",()=>{ taMonth=monthEl.value; taShown=TA_PAGE; syncState(); render(); });
-  box.addEventListener("click",e=>{ if(e.target&&e.target.id==="taMore"){ taShown+=TA_PAGE; syncState(); render(); } });
+  box.addEventListener("click",e=>{
+    if(e.target&&e.target.id==="taMore"){ taShown+=TA_PAGE; syncState(); render(); return; }
+    if(e.target&&e.target.classList&&e.target.classList.contains("txt-more")){
+      e.stopPropagation();
+      const tx=e.target.parentNode.querySelector(".txt");
+      if(tx){ const cut=tx.classList.toggle("clip"); e.target.textContent=cut?"展开全文":"收起"; }
+    }
+  });
   render();
 })();
 
@@ -5912,7 +5982,12 @@ window._renderGoals=renderGoals;
 (function(){
   const box=document.getElementById("weekheat");
   const days=["一","二","三","四","五","六","日"],counts=[0,0,0,0,0,0,0];
-  E.filter(e=>e.category==="exercise").forEach(e=>{const d=new Date(e.date+"T00:00:00");counts[(d.getDay()+6)%7]++;});
+  E.filter(e=>e.category==="exercise").forEach(e=>{
+    const d=new Date(e.date+"T00:00:00");
+    // 日期坏的条目跳过：以前 getDay() 是 NaN，counts[NaN]++ 悄悄多出一个不存在的"星期"
+    if(isNaN(d.getTime())) return;
+    counts[(d.getDay()+6)%7]++;
+  });
   const max=Math.max(1,...counts);let cells="";
   counts.forEach((c,i)=>{
     const a=(0.15+0.85*c/max).toFixed(2),x=12+i*62,y=22;
@@ -6009,7 +6084,7 @@ window._renderGoals=renderGoals;
         <span class="chip" style="color:${c.c}">${esc(c.name)}</span>
         ${kindTag}${goalTag}${linkTag}${conTag}
         <span class="src ${source}">${esc(SRC[source]||source)}</span>${tags}</div>
-        <div class="txt">${esc(e.text)}</div></div>`;
+        ${txtBlock(e.text)}</div>`;
     }).join("")
     + (LIST.length>view.length
         ? `<button class="tl-more" id="tlMore">还有 ${LIST.length-view.length} 条更早的，继续看 ▾</button>`
@@ -6019,13 +6094,23 @@ window._renderGoals=renderGoals;
   // 上千条记录不适合一次全画出来：先画最近 TL_PAGE 条，想看再续
   const TL_PAGE=300;
   let tlShown=TL_PAGE;
-  function reset(){ tlShown=TL_PAGE; render(); }
+  // 这一页开机时是藏着的，却要画 300 条（几万条数据时占全站一半节点）。
+  // 改成第一次点进「回看 → 手记」时才画：开机少一半 DOM，切过去只多几十毫秒。
+  let tlPainted=false;
+  function paintLog(){ if(tlPainted) return; tlPainted=true; render(); }
+  window.__paintLog=paintLog;
+  function reset(){ tlShown=TL_PAGE; tlPainted=true; render(); }
   [f,sf,kf].forEach(x=>x.addEventListener("change",reset));
   s.addEventListener("input",reset);
   box.addEventListener("click",e=>{
-    if(e.target&&e.target.id==="tlMore"){ tlShown+=TL_PAGE; render(); }
+    if(e.target&&e.target.id==="tlMore"){ tlShown+=TL_PAGE; render(); return; }
+    if(e.target&&e.target.classList&&e.target.classList.contains("txt-more")){
+      e.stopPropagation();
+      const tx=e.target.parentNode.querySelector(".txt");
+      if(tx){ const cut=tx.classList.toggle("clip"); e.target.textContent=cut?"展开全文":"收起"; }
+    }
   });
-  render();
+  if(document.getElementById("p-log").classList.contains("on")) paintLog();
 })();
 
 // ===== 数据管理：自己增删改各类内容，改动存 localStorage，可导出落盘回 data.js =====
@@ -6037,7 +6122,9 @@ window._renderGoals=renderGoals;
   if(!tabBox) return; // 页面不存在则跳过
 
   // 数据规模：让他随时知道这份数据长了多大、离需要留意的量级还有多远
-  (function(){
+  // 这段要 JSON.stringify 整份数据量体积，几万条时是 200ms 级；它只在「数据管理」这一页露脸，
+  // 所以改成进页面时才画，别拖开机。
+  function paintScale(){
     const sc=document.getElementById("mgScale"); if(!sc) return;
     const c=k=>Array.isArray(window.LIFE_DATA[k])?window.LIFE_DATA[k].length:0;
     let bytes=0; try{ bytes=JSON.stringify(window.LIFE_DATA).length; }catch(e){}
@@ -6053,7 +6140,9 @@ window._renderGoals=renderGoals;
         + dup.map(x=>`${NAME[x.k]||x.k} ${x.ids.slice(0,3).map(esc).join("、")}${x.ids.length>3?" 等 "+x.ids.length+" 个":""}`).join("；")
         + `。编辑时可能改到另一条，建议在下面列表里把其中一个改掉。</div>`;
     }
-  })();
+  }
+  window._paintScale=paintScale;
+  if(document.getElementById("p-manage").classList.contains("on")) paintScale();
 
   // 每类：key → 字段名与输入类型；_title/_sub 用于在列表里显示
   const TYPES={
@@ -6736,11 +6825,13 @@ window._renderGoals=renderGoals;
       STORE.del("life-just-applied");
       if(CFG.repo){ META=Object.assign({},META,{lastHash:localHash()}); STORE.set(META_KEY,JSON.stringify(META)); }
     }
-    const n=ovCount(), dirty=localHash()!==META.lastHash;
+    // 指纹要序列化整份数据再哈希，数据大了就是几百毫秒。没配仓库时这个值根本用不上，
+    // 以前是先算完再判断，等于每次开机都白算一遍——挪到判断之后。
     if(!CFG.repo){
       setState("还没设远端 · 可以先点「⇄ 手动搬运」，不配仓库也能在两台设备间搬密文。","");
       return;
     }
+    const n=ovCount(), dirty=localHash()!==META.lastHash;
     const bits=["<b>"+CFG.repo+"</b>"];
     bits.push(META.lastUp ? "上次上传 "+fmt(META.lastUp)+"（"+secsAgo(META.lastUp)+"）" : "还没上传过");
     if(META.lastDown) bits.push("上次下载 "+fmt(META.lastDown));
