@@ -1464,6 +1464,82 @@ async function ghPut(text,sha){
   return (j&&j.content&&j.content.sha)||null;
 }
 
+/* ---------------- 合并（不是覆盖）：与面板同一套并集规则 ---------------- */
+/* 以前这里也是整份覆盖：手机一上传就把电脑的整份冲掉，反之亦然。
+   改成按条目并集：只有一边有的留下，同一条比更新时间，删除用墓碑传播。 */
+var EDITABLE=["entries","goals","advisors","advice","quadrant","notes","ideas","reminders","concepts","relations"];
+function tsOfItem(x){
+  if(!x||typeof x!=="object") return "";
+  return String(x.updated||x.ts||x.mtime||x.modified
+    || (x.date?(x.date+String(x.time||"")):"") || x.created || "");
+}
+function itemKeyOf(x,k){
+  if(x&&typeof x==="object"){
+    var a=x._uid||x.id; if(a!=null&&a!=="") return String(a);
+    if(k==="relations"&&x.from!=null) return "rel_"+x.from+"_"+x.to;
+  }
+  try{ return "j:"+JSON.stringify(x); }catch(e){ return "j:"+String(x); }
+}
+function mergeArrays(localArr, remoteArr, removedSet, k){
+  var m=new Map(), i;
+  (Array.isArray(remoteArr)?remoteArr:[]).forEach(function(x){
+    var kk=itemKeyOf(x,k); if(removedSet&&removedSet[kk]) return; m.set(kk,x);
+  });
+  (Array.isArray(localArr)?localArr:[]).forEach(function(x){
+    var kk=itemKeyOf(x,k); if(removedSet&&removedSet[kk]) return;
+    if(!m.has(kk)){ m.set(kk,x); return; }
+    var cur=m.get(kk), tl=tsOfItem(x), tr=tsOfItem(cur);
+    if(tl&&(!tr||tl>tr)) m.set(kk,x);
+  });
+  var out=[]; m.forEach(function(v){ out.push(v); }); return out;
+}
+function mergeSnap(localSnap, remoteSnap, localOV, remoteOV){
+  localOV=localOV||{}; remoteOV=remoteOV||{};
+  var keys={};
+  if(localSnap) Object.keys(localSnap).forEach(function(k){ keys[k]=1; });
+  if(remoteSnap) Object.keys(remoteSnap).forEach(function(k){ keys[k]=1; });
+  var removedByKey={};
+  EDITABLE.forEach(function(k){
+    var s={};
+    ((localOV[k]&&localOV[k].removed)||[]).forEach(function(id){ s[String(id)]=1; });
+    ((remoteOV[k]&&remoteOV[k].removed)||[]).forEach(function(id){ s[String(id)]=1; });
+    removedByKey[k]=s;
+  });
+  var out={};
+  Object.keys(keys).forEach(function(k){
+    var l=localSnap?localSnap[k]:undefined, r=remoteSnap?remoteSnap[k]:undefined;
+    if(EDITABLE.indexOf(k)>=0 || Array.isArray(l) || Array.isArray(r)){
+      out[k]=mergeArrays(l,r,removedByKey[k]||null,k);
+    }else{
+      out[k]=(l!==undefined?l:r);
+    }
+  });
+  var newOV={};
+  EDITABLE.forEach(function(k){
+    var s=removedByKey[k], arr=[];
+    Object.keys(s).forEach(function(id){ arr.push(id); });
+    if(arr.length) newOV[k]={added:[],edited:{},removed:arr};
+  });
+  if(localOV.focus!==undefined) newOV.focus=localOV.focus;
+  return {snap:out, ov:newOV};
+}
+function remoteHasNew(localSnap, remoteSnap){
+  if(!remoteSnap) return false;
+  var keys={};
+  Object.keys(localSnap||{}).forEach(function(k){ keys[k]=1; });
+  Object.keys(remoteSnap).forEach(function(k){ keys[k]=1; });
+  var found=false;
+  Object.keys(keys).forEach(function(k){
+    if(found) return;
+    var l=localSnap?localSnap[k]:undefined, r=remoteSnap[k];
+    if(Array.isArray(r)&&Array.isArray(l)){
+      var lk={}; l.forEach(function(x){ lk[itemKeyOf(x,k)]=1; });
+      for(var i=0;i<r.length;i++){ if(!lk[itemKeyOf(r[i],k)]){ found=true; return; } }
+    }else if(Array.isArray(r)&&!Array.isArray(l)){ if(r.length>0) found=true; }
+  });
+  return found;
+}
+
 /* ---------------- 拉取 / 落盘 ---------------- */
 async function pull(){
   if(!cfg.repo||!cfg.token) throw new Error("还没填仓库和访问令牌。");
@@ -1475,14 +1551,23 @@ async function pull(){
     throw new Error("云端那份不像完整快照，没敢覆盖本机。");
   return {payload:p, sha:r.sha};
 }
+function localSnapNow(){
+  try{ if(window._syncAPI&&window._syncAPI.snapshot) return window._syncAPI.snapshot(); }catch(e){}
+  // 面板还没启动（解锁那一刻）：退回本机缓存的 base，至少能做并集
+  try{ var raw=lsGet(K_OVR); if(raw){ var o=JSON.parse(raw); if(o&&typeof o==="object") return o; } }catch(e){}
+  return null;
+}
 function writeLocal(p,sha){
   writing=true;
-  lsSet(K_OVR,JSON.stringify(p.snap));
-  lsSet(K_OV,JSON.stringify(p.ov||{}));
-  lsSet(K_META,JSON.stringify({lastUp:p.updated||null,lastDown:new Date().toISOString(),
-    lastHash:H(JSON.stringify(p.snap)),remoteSha:sha||null}));
-  // 上面这个指纹是按"上传那台机器的原始快照"算的，落地后会被面板补齐字段、重排键序。
-  // 留一个标记，让面板首次绘制时用当前数据重算，否则一解锁就误报"有改动"。
+  var ls=localSnapNow(), lov=jget(K_OV,{}), m;
+  // 把云端并进本地，而不是拿云端盖本地——本机没来得及上传的改动不会因为一次下载就没了
+  if(ls && p && p.snap){ m=mergeSnap(ls,p.snap,lov,p.ov||{}); }
+  else { m={snap:(p&&p.snap)||{}, ov:(p&&p.ov)||{}}; }
+  lsSet(K_OVR,JSON.stringify(m.snap));
+  lsSet(K_OV,JSON.stringify(m.ov));
+  lsSet(K_META,JSON.stringify({lastUp:(p&&p.updated)||null,lastDown:new Date().toISOString(),
+    lastHash:H(JSON.stringify(m.snap)),remoteSha:sha||null}));
+  // 指纹按合并结果算，落地后会被面板补齐字段、重排键序；留标记让面板首绘时重算。
   lsSet("life-just-applied","1");
   writing=false;
   META=jget(K_META,{});
@@ -1699,16 +1784,29 @@ async function doPush(){
   PUSHING=true; paintPill();
   try{
     if(!window._syncAPI||!window._syncAPI.snapshot) throw new Error("面板还没准备好。");
-    var snap=window._syncAPI.snapshot();
-    var payload={v:1,app:"life-log",updated:new Date().toISOString(),snap:snap,ov:jget(K_OV,{})};
-    var text=JSON.stringify(await seal(pass,payload));
+    var localSnap=window._syncAPI.snapshot();
+    var localOV=jget(K_OV,{});
+    // 先拉云端，把对方新增并进来再传——不再整份覆盖对方
     var cur=await ghGet();
-    // 远端在我们上次同步之后被动过：停下来问，不覆盖
-    if(cur&&META.remoteSha&&cur.sha!==META.remoteSha){
-      REMOTE_NEW=true;
-      throw new Error("云端被别处改过，先在胶囊上点「下载」");
+    var remote=null;
+    if(cur){
+      try{ remote=await unseal(pass,JSON.parse(cur.text)); }
+      catch(e){ throw new Error("云端那份解不开（口令可能和另一台不一致），先核对口令再上传。"); }
     }
+    var snap=localSnap, ov=localOV;
+    if(remote&&remote.snap){ var m=mergeSnap(localSnap, remote.snap, localOV, remote.ov||{}); snap=m.snap; ov=m.ov; }
+    var payload={v:1,app:"life-log",updated:new Date().toISOString(),snap:snap,ov:ov};
+    var text=JSON.stringify(await seal(pass,payload));
     var newSha=await ghPut(text,cur?cur.sha:null);
+    // 若云端带来了本机没有的记录，落地刷新，让手机上也立刻看到电脑记的
+    if(remote && remote.snap && remoteHasNew(localSnap, remote.snap)){
+      writeLocal({snap:snap,ov:ov,updated:payload.updated}, newSha);
+      REMOTE_NEW=false;
+      sess(JUST,"1");
+      PUSHING=false;
+      location.reload();
+      return;
+    }
     META={lastUp:payload.updated,lastDown:META.lastDown,
       lastHash:H(JSON.stringify(snap)),remoteSha:newSha||null};
     lsSet(K_META,JSON.stringify(META));
@@ -1716,7 +1814,6 @@ async function doPush(){
     if(window._syncPaint){ try{ window._syncPaint(); }catch(e){} }
   }catch(e){
     ERRMSG=(e&&e.message)||String(e); ERRT=Date.now();
-    if(/云端被别处改过/.test(ERRMSG)) paintPill();
   }
   PUSHING=false; paintPill();
 }
@@ -1725,13 +1822,8 @@ async function doPull(){
   if(PUSHING) return;
   PUSHING=true; paintPill();
   try{
-    var lh=liveHash(), dirty=!!(lh&&META.lastHash&&lh!==META.lastHash);
-    if(dirty){
-      var go=confirm("本机有 "+ovCount()+" 处改动还没上传。\n\n「确定」= 丢掉本机改动，用云端那份\n「取消」= 先上传本机改动");
-      if(!go){ PUSHING=false; paintPill(); return doPush(); }
-    }
     var got=await pull();
-    writeLocal(got.payload,got.sha);
+    writeLocal(got.payload,got.sha);   // 现在是把云端并进本地，本地没上传的改动不会丢
     REMOTE_NEW=false;
     sess(JUST,"1");
     location.reload();
@@ -1774,6 +1866,7 @@ function toast(msg){
 
 /* 给自测留的把手：密文能不能被面板解开，靠这里验 */
 window.__SHELL={start:start, seal:seal, unseal:unseal, hash:H, normRepo:normRepo,
+  mergeSnap:mergeSnap, remoteHasNew:remoteHasNew,
   state:function(){ return {cfg:cfg, meta:META, pass:!!pass, booted:booted, remoteNew:REMOTE_NEW}; },
   push:doPush, pull:doPull, gate:function(){ return G; }};
 })();
@@ -5031,47 +5124,137 @@ window._renderGoals=renderGoals;
     busy("正在加密…");
     return JSON.stringify(await encrypt(PASS(),payload));
   }
-  async function doUp(known,auto){
-    const text=await build();
-    busy("正在上传…");
-    let sha=known, remoteChanged=false;
-    if(sha===undefined){ const r=await ghGet(); sha=r?r.sha:null; }
-    // 自动上传的冲突保护：云端在我们上次同步之后被动过就停手，绝不静默覆盖手机记的新内容。
-    // 手动点上传不受此限（用户明确点了就是他的决定，sha 不匹配 GitHub 会 409 兜底）。
-    if(auto && META.remoteSha && sha && sha!==META.remoteSha) remoteChanged=true;
-    if(remoteChanged){
-      setState("<em>云端在别处改过（手机记了新东西），没敢自动覆盖。点「⇅ 同步」合并一下。</em>","warn");
-      setTimeout(paint,9000); return;
+  // ---------- 合并（不是覆盖） ----------
+  // 以前是整份快照互相覆盖：电脑记一条、手机记一条，后传的把对方整份冲掉，于是"互相看不见"。
+  // 现在改成按条目并集：
+  //   · 只有一边有的条目，直接留下（两台设备各记的新内容都不会丢）
+  //   · 两边都有同一条，比"最后更新时间"，晚的赢（没有时间字段就当远端为准）
+  //   · 删除用墓碑（OV.removed）跨端传播，别让并集把删掉的又捞回来
+  function tsOfItem(x){
+    if(!x||typeof x!=="object") return "";
+    return String(x.updated||x.ts||x.mtime||x.modified
+      || (x.date?(x.date+String(x.time||"")):"") || x.created || "");
+  }
+  function itemKeyOf(x,k){
+    if(x&&typeof x==="object"){
+      const a=x._uid||x.id; if(a!=null&&a!=="") return String(a);
+      if(k==="relations"&&x.from!=null) return "rel_"+x.from+"_"+x.to;
     }
+    try{ return "j:"+JSON.stringify(x); }catch(e){ return "j:"+String(x); }
+  }
+  function mergeArrays(localArr, remoteArr, removedSet, k){
+    const m=new Map();
+    (Array.isArray(remoteArr)?remoteArr:[]).forEach(x=>{
+      const kk=itemKeyOf(x,k); if(removedSet&&removedSet.has(kk)) return; m.set(kk,x);
+    });
+    (Array.isArray(localArr)?localArr:[]).forEach(x=>{
+      const kk=itemKeyOf(x,k); if(removedSet&&removedSet.has(kk)) return;
+      if(!m.has(kk)){ m.set(kk,x); return; }
+      const cur=m.get(kk), tl=tsOfItem(x), tr=tsOfItem(cur);
+      if(tl&&(!tr||tl>tr)) m.set(kk,x);   // 只有本地明确更晚，才盖掉远端
+    });
+    return Array.from(m.values());
+  }
+  function mergeSnap(localSnap, remoteSnap, localOV, remoteOV){
+    localOV=localOV||{}; remoteOV=remoteOV||{};
+    const keys=new Set();
+    if(localSnap) Object.keys(localSnap).forEach(k=>keys.add(k));
+    if(remoteSnap) Object.keys(remoteSnap).forEach(k=>keys.add(k));
+    const removedByKey={};
+    EDITABLE.forEach(k=>{
+      const s=new Set();
+      ((localOV[k]&&localOV[k].removed)||[]).forEach(id=>s.add(String(id)));
+      ((remoteOV[k]&&remoteOV[k].removed)||[]).forEach(id=>s.add(String(id)));
+      removedByKey[k]=s;
+    });
+    const out={};
+    keys.forEach(k=>{
+      const l=localSnap?localSnap[k]:undefined, r=remoteSnap?remoteSnap[k]:undefined;
+      if(EDITABLE.indexOf(k)>=0 || Array.isArray(l) || Array.isArray(r)){
+        out[k]=mergeArrays(l,r,removedByKey[k]||null,k);
+      }else{
+        out[k]=(l!==undefined?l:r);   // focus / briefConfig 这类单值，本地优先
+      }
+    });
+    // 新编辑层：只留墓碑，其余都并进 base，避免旧的 added/edited 下次又被并一遍
+    const newOV={};
+    EDITABLE.forEach(k=>{
+      const s=removedByKey[k];
+      if(s&&s.size) newOV[k]={added:[],edited:{},removed:Array.from(s)};
+    });
+    if(localOV.focus!==undefined) newOV.focus=localOV.focus;
+    return {snap:out, ov:newOV};
+  }
+  // 远端是否有本地还没有的条目——决定上传后要不要落地刷新（让本机也看到对方记的）
+  function remoteHasNew(localSnap, remoteSnap){
+    if(!remoteSnap) return false;
+    const keys=new Set();
+    Object.keys(localSnap||{}).forEach(k=>keys.add(k));
+    Object.keys(remoteSnap).forEach(k=>keys.add(k));
+    for(const k of keys){
+      const l=localSnap?localSnap[k]:undefined, r=remoteSnap[k];
+      if(Array.isArray(r)&&Array.isArray(l)){
+        const lk=new Set(l.map(x=>itemKeyOf(x,k)));
+        for(const x of r){ if(!lk.has(itemKeyOf(x,k))) return true; }
+      }else if(Array.isArray(r)&&!Array.isArray(l)){ if(r.length>0) return true; }
+    }
+    return false;
+  }
+
+  async function doUp(known,auto){
+    needCfg();
+    busy(auto?"正在自动同步…":"正在上传…");
+    // 先取远端，把对方的新增并进来再传——绝不整份覆盖对方
+    let sha=null, remote=null;
+    const r=await ghGet();
+    if(r){
+      sha=r.sha;
+      // 云端存在但口令解不开，说明两端口令不是一个：这时不能传，一传就把对的密文盖成错的
+      try{ remote=await decrypt(PASS(), JSON.parse(r.text)); }
+      catch(e){ throw new Error("云端那份解不开（口令可能和另一台不一致），先核对口令再同步。"); }
+    }
+    const localSnap=snapshot();
+    let snap=localSnap, ov=OV;
+    if(remote&&remote.snap){ const m=mergeSnap(localSnap, remote.snap, OV, remote.ov||{}); snap=m.snap; ov=m.ov; }
+    busy("正在加密…");
+    const updated=new Date().toISOString();
+    const text=JSON.stringify(await encrypt(PASS(),{v:1,app:"life-log",updated,snap,ov}));
+    busy(auto?"正在自动上传…":"正在上传…");
     const jr=await ghPut(text,sha);
     const newSha=(jr&&jr.content&&jr.content.sha)||sha||null;
-    META=Object.assign({},META,{lastUp:new Date().toISOString(),lastHash:localHash(),remoteSha:newSha});
+    // 自动上传时，若云端带来了本机没有的记录，就地落地刷新，让这台设备也立刻看见对方记的。
+    // 手动「只上传」不强制刷新（用户选的就是只传），但同样已把对方内容并进云端，不会丢。
+    if(auto && remote && remote.snap && remoteHasNew(localSnap, remote.snap)){
+      applyPayload({snap, ov, updated}, newSha);   // 内部会写本地并重载
+      return;
+    }
+    META=Object.assign({},META,{lastUp:updated,lastHash:localHash(),remoteSha:newSha});
     STORE.set(META_KEY,JSON.stringify(META));
-    paint(); toast(auto?"✓ 已自动上传":"✓ 已加密上传");
+    paint(); toast(auto?"✓ 已自动同步":"✓ 已加密上传");
   }
   async function doDown(){
     needCfg();
     busy("正在读取云端…");
     const r=await ghGet();
     if(!r) throw new Error("远端还没有这个文件，先上传一次。");
-    busy("正在解密…");
+    busy("正在解密并合并…");
     applyPayload(await decrypt(PASS(), JSON.parse(r.text)), r.sha);
   }
   function applyPayload(p,remoteSha){
     if(!p||!p.snap||typeof p.snap!=="object"||!Array.isArray(p.snap.entries))
       throw new Error("内容不像一份完整的同步快照，没敢覆盖本地。");
     AUTO.writing=true;   // 这一串写入是落地，别被自动上传当成"本地改动"
-    STORE.set("life-base-override",JSON.stringify(p.snap));
-    saveOV(p.ov||{});
+    // 关键：不是拿云端盖本地，而是把云端并进本地。这样本地没上传的东西不会因为一次下载就没了。
+    const m=mergeSnap(snapshot(), p.snap, OV, p.ov||{});
+    STORE.set("life-base-override",JSON.stringify(m.snap));
+    saveOV(m.ov);
     STORE.set(META_KEY,JSON.stringify({
       lastUp:p.updated||null, lastDown:new Date().toISOString(),
-      lastHash:hashStr(JSON.stringify(p.snap)),
+      lastHash:hashStr(JSON.stringify(m.snap)),
       remoteSha:remoteSha||null}));
-    // 上面这个 lastHash 是按"上传那台机器的原始快照"算的，落地后会被 mergedData 补齐/重排，
-    // 所以留个标记，重载后由 paint() 用当前数据重算一次，避免一打开就报"有改动未上传"。
+    // lastHash 是按合并结果算的，落地后 mergedData 会再补齐/重排，留个标记让重载后重算一次。
     STORE.set("life-just-applied","1");
     AUTO.writing=false;
-    // 整页重载最保险：基座换了一整份，各页的缓存全得重算
     try{ location.hash="manage&saved=1"; }catch(e){}
     location.reload();
   }
@@ -5079,17 +5262,24 @@ window._renderGoals=renderGoals;
     needCfg();
     busy("正在比对云端…");
     const r=await ghGet();
-    const localChanged=localHash()!==META.lastHash;
     if(!r){ await doUp(null); return; }
-    busy("正在解密云端…");
+    busy("正在解密并合并…");
     const remote=await decrypt(PASS(), JSON.parse(r.text));
-    const remoteNewer=remote.updated&&META.lastUp&&remote.updated>META.lastUp;
-    if(!localChanged){ applyPayload(remote,r.sha); return; }
-    if(!remoteNewer){ await doUp(r.sha); return; }
-    const useLocal=confirm(
-      "两边都改过：\n\n云端在 "+fmt(remote.updated)+" 更新过\n本地有 "+ovCount()+" 处新改动\n\n"
-      +"「确定」= 用本地覆盖云端\n「取消」= 丢掉本地改动、用云端");
-    if(useLocal) await doUp(r.sha); else applyPayload(remote,r.sha);
+    const m=mergeSnap(snapshot(), remote.snap, OV, remote.ov||{});
+    busy("正在上传合并结果…");
+    const text=JSON.stringify(await encrypt(PASS(),{v:1,app:"life-log",updated:new Date().toISOString(),snap:m.snap,ov:m.ov}));
+    const jr=await ghPut(text, r.sha);
+    const newSha=(jr&&jr.content&&jr.content.sha)||r.sha||null;
+    AUTO.writing=true;
+    STORE.set("life-base-override",JSON.stringify(m.snap));
+    saveOV(m.ov);
+    STORE.set(META_KEY,JSON.stringify({
+      lastUp:new Date().toISOString(), lastDown:new Date().toISOString(),
+      lastHash:hashStr(JSON.stringify(m.snap)), remoteSha:newSha}));
+    STORE.set("life-just-applied","1");
+    AUTO.writing=false;
+    try{ location.hash="manage&saved=1"; }catch(e){}
+    location.reload();
   }
 
   // ---------- 手动搬运：零配置也能跨设备 ----------
@@ -5184,7 +5374,7 @@ window._renderGoals=renderGoals;
   window._syncPaint=paint;
   // 留一个小接口给自测和排查：加密/解密是纯函数，不碰网络，可以直接验
   window._syncAPI={encrypt,decrypt,snapshot,ovCount,hashStr,cfg:()=>CFG,meta:()=>META,
-    scheduleAuto,doUp,refreshMeta:()=>{ META=readJSON(META_KEY,{}); }};
+    scheduleAuto,doUp,mergeSnap,applyPayload,refreshMeta:()=>{ META=readJSON(META_KEY,{}); }};
   paint();
 })();
 
