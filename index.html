@@ -1078,6 +1078,32 @@
     /* 长列表滚动到底时留出 Tab 的位置 */
     .explore{margin-top:18px}
   }
+
+  /* ===== 底部 Tab 常驻（所有宽度） =====
+     原来只在 ≤640px 的媒体查询里 fixed：窗口一宽（平板、桌面窄窗、预览面板）
+     整组 tab 就退回文档流，于是"滚一下就跟着跑"。App 的导航条不该挑宽度。
+     这里用选择器权重压过上面各段媒体查询，不再依赖任何断点。 */
+  .tabs#navBar{
+    position:fixed;left:0;right:0;bottom:0;top:auto;z-index:92;margin:0;
+    display:flex;align-items:stretch;justify-content:center;gap:0;
+    border-top:1px solid var(--line);border-bottom:0;
+    background:var(--bg);
+    background:color-mix(in srgb,var(--bg) 92%,transparent);
+    -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);
+    /* 左右内边距对齐正文的 980px 容器，宽屏上不会被拉成一条横跨全屏的长条 */
+    padding:5px max(8px,calc((100vw - 980px)/2)) calc(4px + env(safe-area-inset-bottom))
+              max(8px,calc((100vw - 980px)/2))}
+  .tabs#navBar .tab{flex:1;text-align:center;margin:0;padding:10px 0 8px;
+    font-size:12px;letter-spacing:.4px;line-height:1.2;
+    border-bottom:0;border-top:2px solid transparent;border-radius:0}
+  .tabs#navBar .tab.on{border-top-color:var(--ink);border-bottom:0;font-weight:600}
+  .tabs#navBar .nav-end{flex:0 0 auto;margin-left:0;align-self:center;padding-bottom:0}
+  /* ⋯ 菜单向上弹：导航条在屏幕底了，往下弹就出屏 */
+  .tabs#navBar .more-menu{top:auto;bottom:calc(100% + 12px);width:min(300px,84vw)}
+  /* 正文底部留出导航条的高度，滚到底最后一行不会被压住 */
+  body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* 提示条原本离底 26px，正好压在导航条上——抬到导航条之上 */
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 </style>
 <!-- ====== 添加到主屏幕：图标与外观 ======
      这一块只出现在发布版（build_publish.py 注入），本地版不需要。
@@ -1496,7 +1522,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213i";
+var VER="1213j";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
