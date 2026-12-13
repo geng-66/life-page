@@ -1698,18 +1698,31 @@ function start(){
   showGate("");
 }
 
-/* 后台只比一个 sha：远端变了就提示，不偷偷覆盖 */
+/* 后台只比一个 sha：远端变了就收下来，不偷偷覆盖本机改动 */
+function busyTyping(){
+  var a=document.activeElement;
+  return !!(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable));
+}
 async function remoteCheck(){
   if(!cfg.repo||!cfg.token) return;
+  if(PUSHING) return;
   try{
     var r=await ghGet();
     if(!r){ return; }
     if(!META.remoteSha){ META.remoteSha=r.sha; lsSet(K_META,JSON.stringify(META)); return; }
     if(r.sha!==META.remoteSha){
       REMOTE_NEW=true;
-      var lh=liveHash(), dirty=lh&&META.lastHash&&lh!==META.lastHash;
-      if(!dirty) paintPill();
-      else toast("云端有更新，但本机也有改动 —— 点右下角先对比");
+      var lh=liveHash(), dirty=!!(lh&&META.lastHash&&lh!==META.lastHash);
+      if(!dirty){
+        // 本机没有未上传的改动：直接合并收下来，不必等人去点胶囊。
+        // 正在输入时先忍着，等下一次轮询——别把没提交的字重绘掉。
+        if(!busyTyping()){ try{ await doPull(); return; }catch(e){} }
+        paintPill();
+      }else{
+        // 本机也有改动：先把它合并上传，上传里会带上云端的新内容
+        paintPill();
+        scheduleAuto();
+      }
     }
   }catch(e){ /* 离线很正常，不打扰 */ }
 }
@@ -1724,6 +1737,9 @@ function mountPill(){
   document.documentElement.appendChild(p);
   paintPill();
   setInterval(paintPill,15000);
+  // 双向自动：每半分钟探一次云端，回前台也立刻探一次
+  setInterval(function(){ remoteCheck(); },30000);
+  document.addEventListener("visibilitychange",function(){ if(!document.hidden) remoteCheck(); });
 }
 function liveHash(){
   try{ if(window._syncAPI&&window._syncAPI.snapshot) return H(JSON.stringify(window._syncAPI.snapshot())); }catch(e){}
@@ -1807,8 +1823,11 @@ async function doPush(){
       location.reload();
       return;
     }
+    // 指纹要用"本机当前视图"算，不能用 H(snap)——snap 是合并后的结构，
+    // 面板再读一遍会补默认字段、重排键序，两边永远对不上，胶囊就永远挂着"N 处改动未上传"。
+    var nowH=liveHash();
     META={lastUp:payload.updated,lastDown:META.lastDown,
-      lastHash:H(JSON.stringify(snap)),remoteSha:newSha||null};
+      lastHash:nowH||H(JSON.stringify(snap)),remoteSha:newSha||null};
     lsSet(K_META,JSON.stringify(META));
     REMOTE_NEW=false;
     if(window._syncPaint){ try{ window._syncPaint(); }catch(e){} }
@@ -5108,8 +5127,10 @@ window._renderGoals=renderGoals;
     const bits=["<b>"+CFG.repo+"</b>"];
     bits.push(META.lastUp ? "上次上传 "+fmt(META.lastUp)+"（"+secsAgo(META.lastUp)+"）" : "还没上传过");
     if(META.lastDown) bits.push("上次下载 "+fmt(META.lastDown));
-    if(n) bits.push("<em>本地 "+n+" 处改动未上传</em>");
-    else if(dirty) bits.push("<em>本地有改动未上传</em>");
+    // 判"有没有没传的东西"只认指纹，不能拿编辑层的条数当依据：
+    // 编辑层里的 added 会一直留着（它是本机相对底稿的差异），内容早传上去了也还在，
+    // 拿它当信号就会永远挂着"N 处改动未上传"，把人吓住。
+    if(dirty) bits.push(n ? "<em>本地 "+n+" 处改动未上传</em>" : "<em>本地有改动未上传</em>");
     else bits.push("本地与云端一致");
     setState(bits.join(" · "), (n||dirty)?"warn":"ok");
   }
@@ -5416,14 +5437,59 @@ window._renderGoals=renderGoals;
       finally{ AUTO.busy=false; }
     },7000);
   }
-  if(!SHELL && !window.__lifeAutoHooked){
-    window.__lifeAutoHooked=true;
+  // 注意标记打在 STORE 对象上，不是 window 上：
+  // __rerender 会把整个模块重跑一遍、生成一个新的 STORE，用 window 上的全局标记就会漏掉新对象，
+  // 表现就是"重绘之后自动上传再也不触发"。
+  if(!SHELL && !STORE.__autoHooked){
+    STORE.__autoHooked=true;
     const _set=STORE.set;
     STORE.set=function(k,v){
       const r=_set.apply(this,arguments);
-      try{ if(!AUTO.writing && k===EDIT_KEY) scheduleAuto(); }catch(e){}
+      // 这里必须走 window 上的间接引用：钩子闭包可能是旧那轮的，直接调 scheduleAuto
+      // 会往已被替换的旧 DOM 上写，结果就是"其实传上去了、界面一动不动"。
+      try{ if(!AUTO.writing && k===EDIT_KEY && typeof window.__syncSchedule==="function") window.__syncSchedule(); }catch(e){}
       return r;
     };
+  }
+  window.__syncSchedule=scheduleAuto;
+
+  // ---------- 自动下载：手机那边记的，这边自己收下来 ----------
+  // 只"收"不"抢"：本机有没上传的改动时不动它，交给上面的自动上传去合并，
+  // 正在输入框里打字时也不动，免得一次重绘把没提交的字吃了。
+  function canAutoLand(){
+    if(SHELL) return false;
+    if(AUTO.writing||AUTO.busy) return false;
+    const ae=document.activeElement;
+    if(ae&&(/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)||ae.isContentEditable)) return false;
+    return true;
+  }
+  async function pollRemote(){
+    if(SHELL) return;
+    if(!CFG.repo||!CFG.token||!PASS()) return;
+    if(document.hidden) return;
+    if(!canAutoLand()) return;
+    let r=null;
+    try{ r=await ghGet(); }catch(e){ return; }
+    if(!r||!r.sha) return;
+    if(r.sha===META.remoteSha) return;
+    if(liveChanged()){
+      // 本机也有改动：让自动上传把它们合并着推上去，别在这里抢先落地
+      setState("<em>云端有新内容，等本机改动一起合并…</em>","busy");
+      scheduleAuto();
+      return;
+    }
+    try{
+      applyPayload(await decrypt(PASS(), JSON.parse(r.text)), r.sha);
+    }catch(e){ /* 口令对不上之类，不自动折腾，留给手动点了看提示 */ }
+  }
+  window.__lifePollRemote=pollRemote;
+  if(!SHELL && !window.__lifePoll){
+    window.__lifePoll=setInterval(()=>{
+      try{ if(typeof window.__lifePollRemote==="function") window.__lifePollRemote(); }catch(e){}
+    },25000);
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden){ try{ window.__lifePollRemote&&window.__lifePollRemote(); }catch(e){} }
+    });
   }
 
   window._syncPaint=paint;
