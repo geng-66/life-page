@@ -89,6 +89,26 @@
   /* 今日速览：一排最直观的核心数字 */
   .glance{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-bottom:13px}
   @media(max-width:820px){.glance{grid-template-columns:repeat(3,1fr)}}
+  /* 首屏四宫格：打开第一眼该看到的四个数（近 7 天）。
+     原来埋在「本周回顾」卡片里，得读完一整段话才看见——顺序错了。 */
+  .g4card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:11px 14px 13px;margin-bottom:12px}
+  .g4card .g4h{display:flex;justify-content:space-between;align-items:center;
+    font-size:10.5px;color:var(--muted);letter-spacing:.6px;margin-bottom:9px}
+  .g4card .g4h button{background:none;border:none;color:var(--accent);font-size:11px;
+    font-family:inherit;cursor:pointer;padding:0;letter-spacing:0}
+  .glance4{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+  .glance4 .g{padding:0 0 0 14px;border-left:1px solid var(--line);min-width:0}
+  .glance4 .g:first-child{border-left:none;padding-left:0}
+  .glance4 .g .v{font-family:var(--num);font-size:27px;font-weight:600;line-height:1.05;
+    letter-spacing:-.6px;white-space:nowrap}
+  .glance4 .g .k{font-size:10px;color:var(--muted);margin-top:4px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  @media(max-width:560px){
+    .glance4{grid-template-columns:1fr 1fr;gap:13px 0}
+    .glance4 .g:nth-child(odd){border-left:none;padding-left:0}
+    .glance4 .g:nth-child(3),.glance4 .g:nth-child(4){border-top:1px solid var(--line);padding-top:11px}
+  }
   .glance .g{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 8px;text-align:center}
   .glance .g .v{font-size:21px;font-weight:700;line-height:1.2}
   .glance .g .k{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap}
@@ -268,7 +288,14 @@
   /* 行动页：四象限 / 便签 / 提醒 */
   .quad-desc{font-size:11.5px;color:var(--muted);margin:-4px 0 13px;line-height:1.7}
   .quad{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  @media(max-width:620px){.quad{grid-template-columns:1fr}}
+  /* 手机上也保持 2×2：一格一屏的四象限，等于把"要事"藏到折叠以下，看不出全貌 */
+  @media(max-width:620px){
+    .quad{gap:8px}
+    .q-cell{min-height:0;padding:10px 11px}
+    .q-cell h3{font-size:11.5px;margin-bottom:7px;gap:4px;flex-wrap:wrap}
+    .q-cell h3 small{font-size:9px;margin-left:0;width:100%;letter-spacing:0}
+    .q-item{font-size:11.5px;padding:4px 0;gap:6px}
+  }
   .q-cell{border:1px solid var(--line);border-radius:11px;padding:12px 14px;min-height:120px;background:var(--panel2)}
   .q-cell h3{font-size:12px;font-weight:700;margin-bottom:9px;display:flex;align-items:center;gap:7px}
   .q-cell h3 small{font-size:10px;font-weight:400;color:var(--muted);margin-left:auto}
@@ -1171,6 +1198,18 @@
   <div class="subtabs" id="subBar"></div>
 
   <div class="page on" id="p-home">
+    <div class="g4card" id="g4card">
+      <div class="g4h"><span>近 7 天</span><button id="g4more">回看全部 →</button></div>
+      <div class="glance4" id="glance4"></div>
+    </div>
+
+    <div class="card" id="quadHome">
+      <h2>四象限 · 要事优先<span class="hsub" id="qCount"></span></h2>
+      <div class="quad-desc">按重要 × 紧急分四类。真正的杠杆在"重要不紧急"那一格——提前做，少救火。勾掉一件就从格子里挪走归档。</div>
+      <div class="quad" id="quad"></div>
+      <div id="qArch"></div>
+    </div>
+
     <div class="brief-line" id="briefLine" style="display:none"></div>
     <div class="weekly" id="weekly"></div>
     <div class="focus" id="focus"></div>
@@ -1214,12 +1253,10 @@
   </div>
 
   <div class="page" id="p-action">
-    <div class="demo-tip" id="qDemo" style="display:block">四象限、便签、提醒当前是示例。你在对话里说一句，我就把真实的事写进来。</div>
-    <div class="card">
-      <h2>四象限 · 要事优先<span class="hsub" id="qCount"></span></h2>
-      <div class="quad-desc">按重要 × 紧急分四类。真正的杠杆在"重要不紧急"那一格——提前做，少救火。勾掉一件就从格子里挪走归档，眼前只剩还没做的。</div>
-      <div class="quad" id="quad"></div>
-      <div id="qArch"></div>
+    <div class="demo-tip" id="qDemo" style="display:block">便签、提醒当前是示例。你在对话里说一句，我就把真实的事写进来。</div>
+    <div class="card" style="padding:14px 18px">
+      <div class="quad-desc" style="margin:0">四象限已经搬到「今天」页顶部了 —— 每天打开先看要事，不用再切页。
+        <button class="foldbtn" style="margin-left:6px" onclick="window._goPanel&&window._goPanel('today');window.scrollTo({top:0,behavior:'smooth'})">去今天页 →</button></div>
     </div>
     <div class="card" style="margin-top:14px">
       <h2>提醒 · 管理<span class="hsub" id="remCount"></span></h2>
@@ -1437,7 +1474,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213f";
+var VER="1213g";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -2429,6 +2466,8 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   document.querySelectorAll('.more-menu .mi[data-p]').forEach(x=>{ x.onclick=()=>go(x.dataset.p); });
   const miTheme=document.getElementById("miTheme");
   if(miTheme) miTheme.onclick=()=>{ closeMenu(); const tb=document.getElementById("themeBtn"); if(tb) tb.click(); };
+  const g4m=document.getElementById("g4more");
+  if(g4m) g4m.onclick=()=>{ go("look"); try{ window.scrollTo({top:0,behavior:"smooth"}); }catch(e){} };
   moreBtn.onclick=(e)=>{e.stopPropagation();const op=moreWrap.classList.toggle("open");moreMenu.classList.toggle("open",op);};
   gOn(document,"click",(e)=>{ if(!moreWrap.contains(e.target)) closeMenu(); });
 
@@ -2586,18 +2625,20 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   insights.sort((a,b)=>b.score-a.score);
   const pick=insights[0]||{lead:`这周记了 <b>${entriesN}</b> 条。每一条都是你路过自己的痕迹，攒着，日子久了就看出形状了。`,rows:"",note:"",focus:"接着记，让数据替你说话。"};
 
+  // 这四个数搬到首屏顶部了（打开第一眼就该看到），卡片里不再重复一遍
+  const g4=document.getElementById("glance4");
+  if(g4) g4.innerHTML=`
+      <div class="g"><div class="v">${avgSleep!=null?num(avgSleep):"—"}</div><div class="k">日均睡眠 h</div></div>
+      <div class="g"><div class="v">${exDays}</div><div class="k">运动天数</div></div>
+      <div class="g"><div class="v">${waterOk}/${waterVals.length||0}</div><div class="k">饮水达标</div></div>
+      <div class="g"><div class="v">${avgMood!=null?num(avgMood):"—"}</div><div class="k">平均心境</div></div>`;
+
   box.innerHTML=`
     <div class="wh" id="wHead" style="cursor:pointer">
       <div class="wt">◷ 本周回顾 <span class="wbadge">${days[0].slice(5)} — ${days[6].slice(5)}</span></div>
       <button class="wtog" id="wTog">看细节 ▾</button>
     </div>
     <div class="wlead">${pick.lead}</div>
-    <div class="wstats">
-      <div class="wstat"><div class="n">${avgSleep!=null?num(avgSleep):"—"}</div><div class="l">日均睡眠 h</div></div>
-      <div class="wstat"><div class="n">${exDays}</div><div class="l">运动天数</div></div>
-      <div class="wstat"><div class="n">${waterOk}/${waterVals.length||0}</div><div class="l">饮水达标</div></div>
-      <div class="wstat"><div class="n">${avgMood!=null?num(avgMood):"—"}</div><div class="l">平均心境</div></div>
-    </div>
     <div class="wcheer" id="wCheer"></div>
     <div class="wdetail">
       ${(pick.rows||[]).map(r=>{const max=Math.max(10,...(pick.rows||[]).map(x=>x.v!=null?x.v:(x.mood!=null?x.mood:0)));
@@ -2629,7 +2670,7 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   // 3) 重要且紧急象限
   const q1=QUADRANT.filter(q=>q.important&&q.urgent&&q.status==="todo");
   if(q1.length) cands.push({lv:"urgent",ico:"🔥",title:`要事先救火：${q1[0].text}`,
-    desc:q1.length>1?`还有 ${q1.length-1} 件同样重要又紧急，别让它们过夜。`:"重要又紧急，现在就动手，做完就少一件。",action:"打开四象限",p:"action"});
+    desc:q1.length>1?`还有 ${q1.length-1} 件同样重要又紧急，别让它们过夜。`:"重要又紧急，现在就动手，做完就少一件。",action:"打开四象限",p:"today"});
   // 4) 灵感超期：两周的硬线过了，它就从"想法"变成"欠账"
   const inBoxI=IDEAS.filter(x=>["inbox","cut","mine","out"].indexOf(x.stage)>=0);
   const overI=inBoxI.filter(x=>x.due&&x.due<today);
@@ -3660,7 +3701,7 @@ window._renderGoals=renderGoals;
 
     if(sec.lever){
       const q=QUADRANT.filter(x=>x.important&&!x.urgent&&x.status==="todo");
-      if(q.length) add({s:62,tag:"杠杆",color:"var(--c-study)",page:"action",go:"打开四象限",
+      if(q.length) add({s:62,tag:"杠杆",color:"var(--c-study)",page:"today",go:"打开四象限",
         title:q[0].text,desc:"重要但不紧急，最容易被挤掉，也最值钱。今天给它留半小时，别等它变紧急。"});
     }
 
