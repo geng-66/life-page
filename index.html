@@ -1084,7 +1084,12 @@
      整组 tab 就退回文档流，于是"滚一下就跟着跑"。App 的导航条不该挑宽度。
      这里用选择器权重压过上面各段媒体查询，不再依赖任何断点。 */
   .tabs#navBar{
-    position:fixed;left:0;right:0;bottom:0;top:auto;z-index:92;margin:0;
+    position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;
+    /* 导航条现在直接挂在 body 下（不再是 .wrap 的子元素）：
+       任何祖先只要带上 transform/filter/backdrop-filter，position:fixed 就会退化成
+       "相对那个祖先定位"，表现出来就是"一滑就跟着跑、滑到顶部看不见"。把它提到
+       body 之下，这条路彻底堵死。 */
+    z-index:95;
     display:flex;align-items:stretch;justify-content:center;gap:0;
     border-top:1px solid var(--line);border-bottom:0;
     background:var(--bg);
@@ -1093,6 +1098,8 @@
     /* 左右内边距对齐正文的 980px 容器，宽屏上不会被拉成一条横跨全屏的长条 */
     padding:5px max(8px,calc((100vw - 980px)/2)) calc(4px + env(safe-area-inset-bottom))
               max(8px,calc((100vw - 980px)/2))}
+  /* 回弹不再带动固定元素：手机上把页面往上拽过头，导航条会被一起拖出屏幕 */
+  html,body{overscroll-behavior-y:contain}
   .tabs#navBar .tab{flex:1;text-align:center;margin:0;padding:10px 0 8px;
     font-size:12px;letter-spacing:.4px;line-height:1.2;
     border-bottom:0;border-top:2px solid transparent;border-radius:0}
@@ -1238,8 +1245,10 @@
     text-decoration:none;cursor:pointer}
   #shellGate .sg-reset:hover{color:#d4726a}
 
-  /* ---- 屏角同步胶囊：解锁后常驻，点一下＝上传 ---- */
-  #shellPill{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9000;
+  /* ---- 屏角同步胶囊：解锁后常驻，点一下＝上传 ----
+     位置必须让开底部导航条：原来 bottom:14px 正好压在导航条右端（思考/⋯ 那一块），
+     看起来像"导航条缺了一块"。抬到导航条上方 78px。 */
+  #shellPill{position:fixed;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:9000;
     display:inline-flex;align-items:center;gap:8px;padding:8px 13px 8px 11px;border-radius:999px;
     background:rgba(23,26,31,.9);border:1px solid #2c3037;color:#cfd0d2;cursor:pointer;
     font:11.5px/1 -apple-system,BlinkMacSystemFont,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -1247,6 +1256,11 @@
     box-shadow:0 2px 10px rgba(0,0,0,.28);transition:opacity .2s;-webkit-tap-highlight-color:transparent;
     min-height:30px;user-select:none}
   #shellPill:active{opacity:.7}
+  /* 安静态：只剩一颗小圆点。平时不占视线，点一下仍然能手动同步。
+     状态文字只在"刚发生变化"的几秒内出现——常驻一句话就是常驻一句催促。 */
+  #shellPill.calm{padding:0;width:26px;height:26px;justify-content:center;gap:0;opacity:.55}
+  #shellPill.calm .sp-txt{display:none}
+  #shellPill.calm:active{opacity:1}
   #shellPill .sp-dot{width:6px;height:6px;border-radius:50%;background:#5f6268;flex:0 0 auto;transition:background .3s}
   #shellPill .sp-dot.ok{background:#c9a06a}
   #shellPill .sp-dot.warn{background:#c2564f}
@@ -1288,21 +1302,6 @@
     <div id="qnReceipt"></div>
   </div>
 
-  <div class="tabs" id="navBar">
-    <button class="tab on" data-e="today">今天</button>
-    <button class="tab" data-e="push">推进</button>
-    <button class="tab" data-e="look">回看</button>
-    <button class="tab" data-e="mind">思考</button>
-    <div class="nav-end">
-      <div class="more-wrap" id="moreWrap">
-        <button class="more-btn" id="moreBtn" title="设置与数据">⋯</button>
-        <div class="more-menu" id="moreMenu">
-          <div class="mi" data-p="manage"><span class="ic" style="color:var(--c-mind)">✎</span><span><span class="mn">数据管理</span><span class="md">自己增删改 · 导出留档</span></span></div>
-          <div class="mi" id="miTheme"><span class="ic" style="color:var(--c-study)">◐</span><span><span class="mn">明暗主题</span><span class="md">夜里暗色，白天纸色</span></span></div>
-        </div>
-      </div>
-    </div>
-  </div>
   <div class="subtabs" id="subBar"></div>
 
   <div class="page on" id="p-home">
@@ -1580,6 +1579,22 @@
   </div>
 </div>
 
+<div class="tabs" id="navBar">
+  <button class="tab on" data-e="today">今天</button>
+  <button class="tab" data-e="push">推进</button>
+  <button class="tab" data-e="look">回看</button>
+  <button class="tab" data-e="mind">思考</button>
+  <div class="nav-end">
+    <div class="more-wrap" id="moreWrap">
+      <button class="more-btn" id="moreBtn" title="设置与数据">⋯</button>
+      <div class="more-menu" id="moreMenu">
+        <div class="mi" data-p="manage"><span class="ic" style="color:var(--c-mind)">✎</span><span><span class="mn">数据管理</span><span class="md">自己增删改 · 导出留档</span></span></div>
+        <div class="mi" id="miTheme"><span class="ic" style="color:var(--c-study)">◐</span><span><span class="mn">明暗主题</span><span class="md">夜里暗色，白天纸色</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ====== 发布版外壳 · 口令门禁与屏角同步（由 build_publish.py 注入，勿手改 _shell 以外的东西） ======
      这一层只做四件事：
        1) 没解锁就不启动面板（连骨架都不显示）；
@@ -1595,13 +1610,15 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213k";
+var VER="1214a";
+// 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
+try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
 
 var cfg={}, pass="", META={};
-var PUSHING=false, writing=false, ATO=null;
+var PUSHING=false, writing=false, ATO=null, PILL_HOLD=null;
 var ERRMSG="", ERRT=0, REMOTE_NEW=false;
 var G=null, booted=false;
 
@@ -2094,13 +2111,35 @@ function paintPill(){
   var p=document.getElementById("shellPill"); if(!p) return;
   var d=p.firstChild, t=p.lastChild;
   if(!PUSHING) syncMetaFromStore();
-  if(ERRMSG&&Date.now()-ERRT<9000){ d.className="sp-dot err"; t.textContent=txt(ERRMSG,30); return; }
-  if(PUSHING){ d.className="sp-dot busy"; t.textContent="同步中…"; return; }
-  if(!cfg.repo||!cfg.token){ d.className="sp-dot warn"; t.textContent="未连接云端"; return; }
+  if(ERRMSG&&Date.now()-ERRT<9000){ setPill("err",txt(ERRMSG,30),false); return; }
+  if(PUSHING){ setPill("busy","同步中…",false); return; }
+  if(!cfg.repo||!cfg.token){ setPill("warn","未连接云端",false); return; }
   var lh=liveHash(), dirty=!!(lh&&META.lastHash&&lh!==META.lastHash);
-  if(dirty){ d.className="sp-dot warn"; t.textContent=(ovCount()||"有")+" 处改动 · 点此上传"; return; }
-  if(REMOTE_NEW){ d.className="sp-dot warn"; t.textContent="云端有更新 · 点此下载"; return; }
-  d.className="sp-dot ok"; t.textContent="已同步"+(META.lastUp?" · "+ago(META.lastUp):"");
+  // 有改动不说"点此上传"——上传本来就是自动的，说出来只会变成一句常驻的催促。
+  // 这里只留一颗点，改完 7 秒内会自己传，传完变成"已同步"再说一句，几秒后又收回成点。
+  if(dirty){ setPill("warn","",true); return; }
+  if(REMOTE_NEW){ setPill("warn","",true); return; }
+  setPill("ok","已同步"+(META.lastUp?" · "+ago(META.lastUp):""),false);
+}
+
+/* 胶囊的统一出口：同一个状态不重复刷，文字只在变化后露几秒就收回成一颗点。
+   常驻文字＝常驻提醒，久了就变成噪音，这正是要去掉的那种"干扰"。 */
+var PILL_SIG="", PILL_T=null;
+function setPill(cls,txtStr,calm){
+  var p=document.getElementById("shellPill"); if(!p) return;
+  var d=p.firstChild, t=p.lastChild;
+  var sig=cls+"|"+txtStr+"|"+(calm?1:0);
+  if(sig===PILL_SIG){ if(calm) p.classList.add("calm"); return; }
+  PILL_SIG=sig;
+  d.className="sp-dot "+cls;
+  t.textContent=txtStr||"";
+  clearTimeout(PILL_T);
+  if(calm){ p.classList.add("calm"); return; }
+  p.classList.remove("calm");
+  PILL_T=setTimeout(function(){
+    p.classList.add("calm");          // 说完就收，别一直挂着
+    PILL_SIG="";                      // 下次同样的状态还能再次露面
+  },6000);
 }
 
 async function onPill(){
@@ -2188,7 +2227,16 @@ try{
   var _set=Storage.prototype.setItem;
   Storage.prototype.setItem=function(k,v){
     var r=_set.apply(this,arguments);
-    try{ if(!writing&&(k===K_OV||k===K_OVR)) scheduleAuto(); }catch(e){}
+    try{
+      if(!writing&&(k===K_OV||k===K_OVR)){
+        scheduleAuto();
+        // 改完那几秒不该还挂着"已同步"，也不该冒出一句催促——把胶囊收成一颗点。
+        // 不能立刻画：这一刻面板还没重绘，liveHash() 还是旧的，会算出"没改动"。
+        // 等一拍再画，让面板先把新数据挂上去。
+        clearTimeout(PILL_HOLD);
+        PILL_HOLD=setTimeout(function(){ try{ paintPill(); }catch(e){} },600);
+      }
+    }catch(e){}
     return r;
   };
 }catch(e){}
@@ -2207,6 +2255,7 @@ function toast(msg){
 /* 给自测留的把手：密文能不能被面板解开，靠这里验 */
 window.__SHELL={start:start, seal:seal, unseal:unseal, hash:H, normRepo:normRepo,
   mergeSnap:mergeSnap, remoteHasNew:remoteHasNew,
+  paint:function(){ paintPill(); },   // 自测用：立刻重画胶囊，不用等 15 秒的定时器
   state:function(){ return {cfg:cfg, meta:META, pass:!!pass, booted:booted, remoteNew:REMOTE_NEW}; },
   push:doPush, pull:doPull, gate:function(){ return G; }};
 })();
@@ -5118,6 +5167,7 @@ window._renderGoals=renderGoals;
     const all=["entries","goals","notes","reminders","quadrant","advice","concepts","relations"].reduce((s,k)=>s+c(k),0);
     const pages=["记录的「手记」300 条 / 「全部痕迹」400 条 / 这里每类 100 行"];
     sc.innerHTML=`共 <b>${all}</b> 条　记录 ${c("entries")} · 目标 ${c("goals")} · 便签 ${c("notes")} · 提醒 ${c("reminders")} · 四象限 ${c("quadrant")} · 指导 ${c("advice")} · 知识 ${c("concepts")} 点 ${c("relations")} 关联　文件约 <b>${(bytes/1024).toFixed(1)} KB</b>`
+      + (window.__SHELLVER?`　<span style="color:var(--muted)">页面 v${esc(window.__SHELLVER)}</span>`:"")
       + `<br>长列表是分屏画的：${pages[0]}，往下点「继续看」翻。`;
     const dup=window.__IDDUP||[];
     if(dup.length){
