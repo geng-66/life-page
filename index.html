@@ -124,7 +124,27 @@
   .tstrip .ts-txt{color:var(--txt)}
   /* 近 7 天七个小格：断一天只是空一格，不会像"连续天数"那样整体清零。
      清零式计数是习惯类产品最常见的劝退设计——断一次，前面的全没了，人就不回来了。 */
-  .tstrip .ts-dots{display:inline-flex;align-items:center;gap:3px;margin-left:6px}
+  /* 七个小格子是"近 7 天"，不是"今天"的进度条。贴着"今天还空着"很容易被读成
+     今天的成绩，所以给它们一个小标签，并推到最右边，两件事分开。 */
+  .co-strip{display:flex;align-items:center;gap:10px;padding:9px 13px;margin:0 0 11px;
+    background:rgba(201,160,106,.06);border:1px solid rgba(201,160,106,.22);
+    border-radius:10px;font-size:12.5px;cursor:pointer;transition:.16s;
+    -webkit-tap-highlight-color:transparent}
+  .co-strip:active{transform:scale(.995)}
+  .co-strip .ck{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--ink);
+    flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    font-size:10px;color:var(--ink);line-height:1}
+  .co-strip .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    color:var(--txt)}
+  .co-strip .go{font-size:10px;color:var(--ink);opacity:.75;flex-shrink:0;letter-spacing:.3px}
+  .co-strip.done{background:rgba(111,176,141,.07);border-color:rgba(111,176,141,.26)}
+  .co-strip.done .ck{border-color:var(--c-exercise);color:var(--c-exercise)}
+  .co-strip.done .tx{color:var(--muted)}
+  .co-strip.done .go{color:var(--c-exercise);opacity:.85}
+
+  .tstrip .ts-dots{display:inline-flex;align-items:center;gap:3px;margin-left:auto;padding-left:8px}
+  .tstrip .ts-dots em{font-style:normal;font-size:9px;letter-spacing:.5px;color:var(--muted);
+    opacity:.7;margin-right:1px}
   .tstrip .ts-dots i{display:block;width:5px;height:12px;border-radius:2.5px;background:var(--line)}
   .tstrip .ts-dots i.on{background:var(--c-exercise)}
   .tstrip .ts-dots i.now{outline:1px solid color-mix(in srgb,var(--c-exercise) 50%,transparent);outline-offset:1px}
@@ -308,6 +328,180 @@
   .adv-hz.long{background:rgba(110,168,254,.13);color:var(--accent)}
   .adv-text{font-size:13px;line-height:1.8;margin-top:5px}
   .adv-basis{font-size:10.5px;color:var(--muted);margin-top:6px;font-style:italic}
+
+  /* ===== 教练页：看见你 · 问你 · 陪你练 =====
+     旧版是"四个专家各贴一段短期/长期规划"，读完没有任何动作可以做。
+     教练该做的是三件事：从记录里挑出一个模式，问一个不太好回答的问题，
+     再陪你把这周的一件小事练满七天。所以这页只有一个主角：正在跑的那个实验。 */
+  .co-lead{font-size:12.5px;color:var(--muted);line-height:1.85;margin:-2px 0 15px;letter-spacing:.2px}
+  .co-lead b{color:var(--ink);font-weight:600}
+
+  /* —— 本周实验 —— */
+  .co-exp{position:relative;background:linear-gradient(150deg,var(--panel),var(--insight));
+    border:1px solid var(--line);border-radius:16px;padding:17px 19px 15px;overflow:hidden}
+  .co-exp::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;
+    border-radius:0 3px 3px 0;background:var(--ink);opacity:.75}
+  .co-exp-h{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:1.3px;
+    color:var(--muted);font-weight:600;margin-bottom:14px}
+  .co-exp-h .n{font-family:var(--num);font-size:12px;letter-spacing:0;color:var(--txt);opacity:.9}
+  .co-week{margin-left:auto;display:flex;gap:4px}
+  .co-week i{width:14px;height:4px;border-radius:2px;background:var(--line2);display:block;transition:.2s}
+  .co-week i.on{background:var(--c-exercise)}
+  .co-week i.miss{background:var(--c-diet);opacity:.5}
+  .co-week i.now{box-shadow:0 0 0 2px rgba(111,176,141,.22)}
+
+  .co-hypo{font-size:15px;line-height:1.7;font-weight:600;letter-spacing:.15px}
+  .co-hypo em{font-style:normal;color:var(--ink)}
+  .co-hypo .sub{display:block;font-size:11.5px;font-weight:400;color:var(--muted);
+    letter-spacing:.2px;margin-top:7px;line-height:1.75}
+
+  .co-act{display:flex;align-items:baseline;gap:11px;margin-top:14px;padding:11px 13px;
+    background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+  .co-act .t{font-family:var(--num);font-size:11.5px;color:var(--ink);flex-shrink:0;letter-spacing:.2px}
+  .co-act .v{font-size:13px;font-weight:600;line-height:1.65}
+
+  .co-evi{margin-top:11px;font-size:11.5px;color:var(--muted);line-height:1.75;
+    display:flex;gap:7px;align-items:flex-start}
+  .co-evi .lb{color:var(--ink);flex-shrink:0;opacity:.85}
+  .co-evi b{color:var(--txt);font-weight:600}
+
+  .co-btns{display:flex;gap:8px;margin-top:14px}
+  .co-btns button{flex:1;padding:10px 0;border-radius:9px;font-size:12.5px;font-family:inherit;
+    cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--muted);
+    transition:.18s;-webkit-tap-highlight-color:transparent}
+  .co-btns button.primary{background:rgba(111,176,141,.13);
+    border-color:rgba(111,176,141,.38);color:var(--c-exercise);font-weight:600}
+  .co-btns button:active{transform:scale(.985)}
+  .co-btns button[disabled]{opacity:.45;cursor:default}
+
+  .co-why{margin-top:10px;display:none;gap:8px}
+  .co-why.on{display:flex}
+  .co-why input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    color:var(--txt);font-family:inherit;font-size:16px;padding:8px 11px}
+  .co-why input:focus{outline:none;border-color:var(--ink)}
+  .co-why button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    color:var(--txt);font-family:inherit;font-size:12px;padding:0 14px;cursor:pointer;flex-shrink:0}
+
+  .co-more{margin-top:12px;padding-top:11px;border-top:1px dashed var(--line);
+    display:flex;gap:18px;font-size:11px;color:var(--muted)}
+  .co-more span{cursor:pointer;transition:.15s}
+  .co-more span:hover{color:var(--accent)}
+
+  /* 实验模板：没在跑实验时列出来，点一下就开始 */
+  .co-tpl{display:flex;flex-direction:column;gap:7px;margin-top:15px}
+  .co-tpl button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-family:inherit;font-size:12.5px;color:var(--txt);cursor:pointer;
+    transition:.16s;-webkit-tap-highlight-color:transparent}
+  .co-tpl button:hover{border-color:var(--ink)}
+  .co-tpl button:active{transform:scale(.99)}
+  .co-tpl .av{width:22px;height:22px;border-radius:7px;display:flex;align-items:center;
+    justify-content:center;font-size:11px;font-weight:700;color:var(--bg);flex-shrink:0}
+  .co-tpl .tx{min-width:0;line-height:1.5}
+  .co-tpl small{color:var(--muted);font-size:10px;margin-left:auto;flex-shrink:0}
+
+  /* —— 今日一问 —— */
+  .co-q .qhead{display:flex;align-items:center;gap:9px;margin-bottom:13px}
+  .co-q .qav{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;
+    justify-content:center;font-size:12px;font-weight:700;color:var(--bg);flex-shrink:0}
+  .co-q .qwho{font-size:12px;font-weight:600}
+  .co-q .qtag{margin-left:auto;font-size:9.5px;letter-spacing:1.2px;color:var(--muted);
+    border:1px solid var(--line);border-radius:20px;padding:1px 9px}
+  .co-q .qtext{font-size:15.5px;line-height:1.78;font-weight:600;letter-spacing:.2px;
+    padding-left:14px;border-left:2px solid var(--line2);margin-bottom:14px}
+  .co-q .qtext .mark{color:var(--ink);opacity:.45;font-family:var(--num);font-size:18px;
+    line-height:1;vertical-align:-1px;margin-right:2px}
+  .co-q .qans{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:11px 13px;font-size:13px;line-height:1.85;color:var(--txt);white-space:pre-wrap;
+    word-break:break-word}
+  .co-q .qans .ed{display:block;margin-top:8px;font-size:10.5px;color:var(--accent);cursor:pointer}
+  .co-q textarea{width:100%;min-height:78px;resize:vertical;background:var(--panel2);
+    border:1px solid var(--line);border-radius:10px;color:var(--txt);font-family:inherit;
+    font-size:16px;line-height:1.75;padding:11px 13px}
+  .co-q textarea:focus{outline:none;border-color:var(--ink)}
+  .co-q .qfoot{display:flex;align-items:center;gap:10px;margin-top:9px}
+  .co-q .qfoot .hint{font-size:10.5px;color:var(--muted);opacity:.85;line-height:1.6}
+  .co-q .qfoot button{margin-left:auto;background:rgba(127,168,212,.14);
+    border:1px solid rgba(127,168,212,.4);color:var(--accent);border-radius:9px;
+    padding:7px 16px;font-size:12px;font-family:inherit;cursor:pointer;font-weight:600;flex-shrink:0}
+  .co-q .qfoot button:active{transform:scale(.97)}
+  .co-q .qecho{margin-top:11px;padding:10px 0 0 13px;border-left:2px solid var(--ink);
+    font-size:12.5px;line-height:1.85;color:var(--txt);opacity:.94}
+  .co-q .qecho .lb{display:block;font-size:9.5px;letter-spacing:1.4px;color:var(--ink);
+    margin-bottom:4px;opacity:.9}
+  .co-q .qall{margin-top:12px;padding-top:11px;border-top:1px dashed var(--line);display:none}
+  .co-q .qall.on{display:block}
+  .co-q .qall .it{padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.75}
+  .co-q .qall .it:last-child{border-bottom:none}
+  .co-q .qall .qd{font-size:10px;color:var(--muted);letter-spacing:.3px;margin-bottom:3px}
+  .co-q .qall .qq{color:var(--muted);font-style:italic}
+  .co-q .qall .qa{color:var(--txt)}
+
+  /* —— 教练列表 —— */
+  .co-list{display:flex;flex-direction:column}
+  .co-row{border-bottom:1px solid var(--line);padding:13px 0}
+  .co-row:first-child{padding-top:0}
+  .co-row:last-child{border-bottom:none;padding-bottom:0}
+  .co-h{display:flex;align-items:center;gap:10px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .co-h .av{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;
+    justify-content:center;font-size:15px;font-weight:700;color:var(--bg);flex-shrink:0}
+  .co-h .nm{font-size:13.5px;font-weight:600}
+  .co-h .tt{font-size:10.5px;color:var(--muted);margin-top:1px}
+  .co-h .ar{margin-left:auto;color:var(--line2);font-size:14px;transition:.22s;flex-shrink:0}
+  .co-row.open .co-h .ar{transform:rotate(90deg);color:var(--ink)}
+  .co-askline{font-size:11.5px;color:var(--muted);line-height:1.75;margin:8px 0 0 44px;
+    display:flex;gap:6px;align-items:flex-start}
+  .co-askline b{color:var(--ink);font-weight:400;flex-shrink:0;opacity:.9}
+  .co-askline span{min-width:0}
+  .co-body{display:none;margin:14px 0 2px}
+  .co-row.open .co-body{display:block;animation:fade .2s}
+  .co-body .co-view{font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:12px}
+  .co-body .ad-plans{display:block;margin-top:0;gap:0}
+  .co-body .ad-plan{background:none;border:none;border-left:2px solid var(--line2);
+    border-radius:0;padding:0 0 0 11px;margin-bottom:11px;font-size:12px;color:var(--txt);line-height:1.8}
+  .co-body .ad-plan:last-child{margin-bottom:0}
+  .co-body .ad-plan b{font-size:9.5px;letter-spacing:1.2px;margin-bottom:3px;opacity:.95}
+  /* 后面还有一层全局 .ad-plan.short 的底色，这里必须写到三段才压得住 */
+  .co-body .ad-plan.short{background:none;border:none;border-left:2px solid var(--c-exercise);
+    border-radius:0;padding:0 0 0 11px}
+  .co-body .ad-plan.long{background:none;border:none;border-left:2px solid var(--accent);
+    border-radius:0;padding:0 0 0 11px}
+  .co-body .co-askbtn{margin-top:11px;display:inline-block;font-size:11px;color:var(--accent);
+    border:1px dashed rgba(127,168,212,.45);border-radius:8px;padding:5px 12px;cursor:pointer;
+    transition:.16s}
+  .co-body .co-askbtn:hover{background:rgba(127,168,212,.08)}
+  .co-body .co-askform{display:none;gap:7px;margin-top:9px}
+  .co-body .co-askform.on{display:flex}
+  .co-body .co-askform input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);
+    border-radius:8px;color:var(--txt);font-family:inherit;font-size:16px;padding:7px 10px}
+  .co-body .co-askform input:focus{outline:none;border-color:var(--ink)}
+  .co-body .co-askform button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    color:var(--txt);font-family:inherit;font-size:11.5px;padding:0 12px;cursor:pointer;flex-shrink:0}
+
+  /* —— 成长证据 —— */
+  .co-nums{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    padding:12px 0;margin-bottom:13px}
+  .co-nums div{flex:1;border-left:1px solid var(--line);padding:0 14px;min-width:0}
+  .co-nums div:first-child{border-left:none;padding-left:0}
+  .co-nums b{display:block;font-family:var(--num);font-size:22px;font-weight:600;
+    line-height:1.15;letter-spacing:-.5px}
+  .co-nums span{font-size:10.5px;color:var(--muted);letter-spacing:.3px}
+  .co-tl .it{padding:11px 0;border-bottom:1px solid var(--line)}
+  .co-tl .it:last-child{border-bottom:none;padding-bottom:0}
+  .co-tl .d{font-family:var(--num);font-size:10.5px;color:var(--muted);letter-spacing:.4px;margin-bottom:4px}
+  .co-tl .b{font-size:12.5px;font-weight:600;display:flex;align-items:baseline;gap:9px}
+  .co-tl .b i{font-style:normal;font-family:var(--num);font-size:10.5px;color:var(--muted);
+    font-weight:400;flex-shrink:0;margin-left:auto}
+  .co-tl .v{font-size:11.5px;color:var(--muted);line-height:1.75;margin-top:4px;padding-left:1px}
+  .co-tl .v b{color:var(--txt);font-weight:500}
+  .co-tl .none{font-size:11.5px;color:var(--muted);line-height:1.8;padding:4px 0 2px}
+
+  /* 细一点的滚动条与选区，桌面端用 */
+  .wrap::-webkit-scrollbar{width:7px}
+  .wrap::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+  .wrap::-webkit-scrollbar-track{background:transparent}
+  ::selection{background:rgba(201,160,106,.28)}
 
   /* 行动页：四象限 / 便签 / 提醒 */
   .quad-desc{font-size:11.5px;color:var(--muted);margin:-4px 0 13px;line-height:1.7}
@@ -1405,6 +1599,9 @@
     <!-- 习惯养成的第一屏只留三件事：今天做了多少（七格）、现在做哪一件、这周怎么样。
          统计数字、四象限、入口条全部收起来——每多一个数字，就多一个不去动手的理由。 -->
     <div class="tstrip" id="todayStrip"></div>
+    <!-- 本周实验的最小动作。习惯只有出现在"做决定的那一刻"才会发生，
+         藏在「思考 → 专家」里等于没有。没在跑实验时这块不存在。 -->
+    <div id="coHome"></div>
 
     <div class="focus" id="focus"></div>
 
@@ -1436,16 +1633,36 @@
   </div>
 
   <div class="page" id="p-advisor">
-    <div class="demo-tip" id="aDemo" style="display:block">以下是示例指导，展示专家视角如何基于你的记录给规划。真实建议会在对话中产生并落到这里。</div>
-    <div id="advisorCards"></div>
+    <div class="co-lead">教练不催你打卡，只做三件事：<b>看见</b>你记录里的一个模式 · <b>问你</b>一个不太好回答的问题 · <b>陪你练</b>这周的一件小事。</div>
+
+    <!-- 主角：本周实验。没有在跑的实验时，这里列模板让你挑一个 -->
+    <div id="coExp"></div>
+
+    <!-- 今日一问：不是提醒，是逼你想清楚一句 -->
+    <div class="card co-q" id="coQ" style="margin-top:14px"></div>
+
     <div class="card" style="margin-top:14px">
-      <h2>指导记录 · 短期与长期规划</h2>
-      <div class="filter-pills" id="advicePills">
-        <span class="pill on" data-a="all">全部</span>
-        <span class="pill" data-a="short">短期</span>
-        <span class="pill" data-a="long">长期</span>
+      <h2>四位教练<span class="hsub">各自盯着你的一摊事</span></h2>
+      <div id="advisorCards" class="co-list"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>成长证据<span class="hsub">不是打卡记录，是"确实变了"的痕迹</span></h2>
+      <div class="co-nums" id="coNums"></div>
+      <div class="co-tl" id="coPast"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>指导记录<span class="hsub">专家依据你的数据说过的话</span>
+        <button class="foldbtn" id="advFold">展开 ▾</button></h2>
+      <div id="advBody" style="display:none">
+        <div class="filter-pills" id="advicePills">
+          <span class="pill on" data-a="all">全部</span>
+          <span class="pill" data-a="short">短期</span>
+          <span class="pill" data-a="long">长期</span>
+        </div>
+        <div id="adviceList" style="margin-top:4px"></div>
       </div>
-      <div id="adviceList" style="margin-top:12px"></div>
     </div>
   </div>
 
@@ -1748,7 +1965,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1218";
+var VER="1219";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2866,6 +3083,9 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     try{ history.replaceState(null,"", p==="home"?location.pathname:("#"+p)); }catch(e){}
     if(!window.__keepScroll) window.scrollTo({top:0,behavior:"smooth"});
     if(p==="mine"&&window._paintMine){ try{ window._paintMine(); }catch(e){} }
+    // 教练页的"今日一问"按日期轮转、实验按天推进：每次进页面都重画一次，不然会停在上次打开的那天
+    if(p==="advisor"&&window._paintCoach){ try{ window._paintCoach(); }catch(e){} }
+    if(p==="home"&&window._paintHomeCoach){ try{ window._paintHomeCoach(); }catch(e){} }
   }
 
   navBar.querySelectorAll(".tab").forEach(b=>{ b.onclick=()=>go(b.dataset.e); });
@@ -3315,8 +3535,8 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     else if(n>=4) h+='<span class="ts-quiet">· 节奏在</span>';
   }
   // 一条记录都没有过的新用户，先不摆七个空格（那更像一份空成绩单）
-  if(dset.size) h+='<span class="ts-dots">'+bars+'</span>';
   if(streak>=2) h+='<span class="ts-badge">连续 '+streak+' 天</span>';
+  if(dset.size) h+='<span class="ts-dots"><em>近 7 天</em>'+bars+'</span>';
   el.innerHTML=h;
 })();
 
@@ -3734,34 +3954,355 @@ window._renderGoals=renderGoals;
   draw();
 })();
 
-// 专家指导页
+// ============ 教练页：本周实验 / 今日一问 / 四位教练 / 成长证据 ============
+// 设计意图：专家不是提醒器。真正的教练只做三件事——
+//   1) 看见：从记录里挑出一个模式（而不是复述数据）
+//   2) 追问：一天一个问题，逼你把模糊的感觉说成一句能站住的话
+//   3) 陪练：一周只改一个变量，一个"小到不可能失败"的动作，七天回头看有没有用
 (function(){
-  const box=document.getElementById("advisorCards");
-  if(!ADVISORS.length){box.innerHTML='<div class="empty">还没有专家</div>';}
-  else{
+  const KEY="ll_coach_v1";
+  const p2=n=>String(n).padStart(2,"0");
+  const dstr=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+  const TODAY=()=>dstr(new Date());
+  const parseD=s=>{ const a=String(s||"").split("-").map(Number); return new Date(a[0]||2026,(a[1]||1)-1,a[2]||1); };
+  const diffD=(a,b)=>Math.round((parseD(b)-parseD(a))/86400000);
+  const md=s=>{ const a=String(s||"").split("-"); return a.length>=3?(a[1]+"-"+a[2]):s; };
+  const addD=(s,n)=>{ const d=parseD(s); d.setDate(d.getDate()+n); return dstr(d); };
+
+  // 实验模板：动作都小到"今天做不到才奇怪"
+  const TPL=[
+    {who:"a4", act:"23:15 手机放到客厅充电", res:"入睡时间会前移半小时"},
+    {who:"a1", act:"每小时起身，活动肩颈两分钟", res:"肩颈的僵会松下来一点"},
+    {who:"a2", act:"每周三次、每次二十分钟，只求不断线", res:"门槛降下来之后我反而动得更多"},
+    {who:"a3", act:"每天读二十页，读完写一句话", res:"写完那一句，记住的不止一句"},
+    {who:"a4", act:"睡前半小时不看屏幕，换成纸书", res:"第二天上午会清醒一些"},
+    {who:"a1", act:"早上起来先喝一杯水，再接手机", res:"一天的水量会自己上来"}
+  ];
+
+  // 今日一问：不考机智，考的是"你自己说得出吗"。e 是回答之后给的一句回响——
+  // 有回响，问题才不是问卷；没有回响，回答完就只是一段没人看的字。
+  const QS=[
+    {who:"a4",q:"昨天让你情绪变差的那件事，如果睡够了再去面对，会不一样吗？",
+      e:"多数时候不是事变小了，是你变大了。睡够，是最便宜的变大。"},
+    {who:"a1",q:"最近一周，你身体哪一处最先喊停？是它真的弱，还是一直在被你硬用？",
+      e:"最先喊停的那一处，往往不是最弱的地方，而是替别处还债的地方。"},
+    {who:"a2",q:"这周你哪几天是「必须动」才动的，哪几天是「想动」才动的？差别在哪？",
+      e:"「必须」撑不过三个月，「想」可以。去找那件让你想动的最小形态。"},
+    {who:"a3",q:"这个月你读完的东西，能用一句话讲给别人听的有几样？",
+      e:"讲不出来，不是记性差，是读的时候没做个决定：这段到底改了我哪个看法。"},
+    {who:"a4",q:"你说「累」的时候，是身体累、脑子累，还是心里累？这三种的解法完全不同。",
+      e:"分不清就先按身体处理：睡一觉再看。剩下的那种累，才是真要处理的。"},
+    {who:"a1",q:"你已经习惯、不再当成信号的那个身体反应，是什么？",
+      e:"身体很少突然出事。它会先说很多次，只是前几次你都没记。"},
+    {who:"a3",q:"你最近记的笔记，有几条是自己想的，有几条是抄下来的？",
+      e:"抄下来的，只有在你准备用它的时候，才算你的。"},
+    {who:"a2",q:"上一次你运动完觉得「舒服」是什么时候？那次和平时有什么不一样？",
+      e:"让你舒服的那次，强度往往不高。别把它当热身——它就是你该有的标准。"},
+    {who:"a4",q:"如果这周只守一个时间点，你会守哪个？为什么不是别的？",
+      e:"守住一个，其他会跟着松；想全守，常常一个都守不住。"},
+    {who:"a1",q:"熬夜的那几个晚上，你是在补白天没做完的事，还是在躲第二天要来的事？",
+      e:"如果是躲，补的就不是时间，是情绪。这种账补不回来，只能换掉。"},
+    {who:"a3",q:"你最近学的东西，哪一件已经用上了？没用上的，是暂时用不上，还是永远用不上？",
+      e:"用不上不等于没用，是还没到用它的时候——但你得知道它在等什么。"},
+    {who:"a2",q:"你停下来的时候，是身体累了，还是安排被打断了？",
+      e:"被打断的，恢复只要一次；身体累的硬接，会欠两周。"},
+    {who:"a4",q:"你最近一次感到平静，是在做什么？那件事能不能每周重复一次？",
+      e:"平静不是找来的，是被保护出来的。那段时间，得先划进日历才存在。"},
+    {who:"a1",q:"如果只能改一件伤身体的事，你会改哪一件——那为什么到现在还没改？",
+      e:"一直没改，多半不是不知道，是改了要放弃点什么。先承认那个代价。"}
+  ];
+  // 每个教练"此刻最想问你的一件事"：哪怕不展开也看得到，才有一直被追问的感觉。
+  // 每个给几条、按天轮换，免得一周之后变成墙上的一句标语。
+  const ASK={
+    a1:["你身体里最常出现的那一个信号，你有多久没认真对待它了？",
+        "你最近的吃和睡，是在养你，还是在补你？",
+        "如果身体的账要月结，这个月你欠它什么？"],
+    a2:["这周有没有一次运动，是你自己想动的，不是安排逼的？",
+        "你是在练一个动作，还是在练一种「我能持续」的证据？",
+        "你上一次为恢复专门留出一天，是什么时候？"],
+    a3:["你最近输入的东西，有哪一件变成了你自己的话？",
+        "你现在读的，和你三个月后要用的，是一回事吗？",
+        "你学得最顺的时候，手里在做的是什么？"],
+    a4:["你睡够的那几天，和没睡够的那几天，差在哪儿？",
+        "你有多少情绪，其实是没睡够在说话？",
+        "这一周，你有没有一段时间是完全属于自己的？"]
+  };
+  function load(){
+    let o={}; try{ o=JSON.parse(STORE.get(KEY)||"{}")||{}; }catch(e){ o={}; }
+    return { cur:o.cur||null, past:(o.past||[]), ans:(o.ans||{}), asked:(o.asked||[]) };
+  }
+  let S=load();
+  function save(){ try{ STORE.set(KEY,JSON.stringify(S)); }catch(e){} }
+  const adOf=id=>ADVISORS.find(a=>a.id===id);
+  const colOf=id=>{ const a=adOf(id); return a?(ADV_COLOR[a.domain]||"var(--accent)"):"var(--accent)"; };
+  const nameOf=id=>{ const a=adOf(id); return a?a.name:"教练"; };
+  const toast=m=>{ try{ window._toast&&window._toast(m); }catch(e){} };
+
+  // ---------- 本周实验 ----------
+  function cellRow(cur){
+    const t=TODAY(); let out="";
+    for(let i=0;i<7;i++){
+      const ds=addD(cur.start,i), st=(cur.logs||{})[ds];
+      let cls=st==="on"?"on":(st==="miss"?"miss":"");
+      if(ds===t) cls+=" now";
+      out+='<i class="'+cls.trim()+'"></i>';
+    }
+    return out;
+  }
+  function paintExp(){
+    const box=document.getElementById("coExp"); if(!box) return;
+    const cur=S.cur;
+    if(!cur){
+      box.innerHTML=`
+        <div class="co-exp">
+          <div class="co-exp-h"><span>还没有在跑的实验</span></div>
+          <div class="co-hypo">从一个小到不可能失败的动作开始。<span class="sub">挑一个，练七天。七天之后我们只看一件事：它到底有没有用。</span></div>
+          <div class="co-tpl">${TPL.map((t,i)=>`<button data-tpl="${i}">
+            <span class="av" style="background:${colOf(t.who)}">${esc(nameOf(t.who).slice(0,1))}</span>
+            <span class="tx">${esc(t.act)}</span><small>${esc(nameOf(t.who))}</small></button>`).join("")}</div>
+        </div>`;
+      box.querySelectorAll("[data-tpl]").forEach(b=>b.onclick=()=>{
+        const t=TPL[+b.dataset.tpl];
+        S.cur={ id:"e"+Date.now(), who:t.who, act:t.act, res:t.res, start:TODAY(), logs:{}, why:{} };
+        save(); paintExp(); toast("实验开始了 · 只记做到没做到，不评价");
+      });
+      return;
+    }
+    const day=diffD(cur.start,TODAY())+1;
+    const dnum=Math.min(7,Math.max(1,day));
+    const over=day>7;
+    const todayLog=(cur.logs||{})[TODAY()];
+    const yLog=(cur.logs||{})[addD(TODAY(),-1)];
+    const yWhy=(cur.why||{})[addD(TODAY(),-1)];
+
+    let evi="还没记 · 今天记下第一条";
+    if(yLog==="on") evi='<b>做到了</b>'+(yWhy?' · 「'+esc(yWhy)+'」':"");
+    else if(yLog==="miss") evi='<b>没做到</b>'+(yWhy?' · 你说：「'+esc(yWhy)+'」':" · 断一天不算失败，隔天接上就行");
+    else if(day===1) evi="今天是第一天";
+
+    const dLabel=over?("第 7 天 · 可以收尾了"):("第 "+dnum+" / 7 天");
+    box.innerHTML=`
+      <div class="co-exp">
+        <div class="co-exp-h"><span>本周实验</span><span class="n">${dLabel}</span>
+          <div class="co-week">${cellRow(cur)}</div></div>
+        <div class="co-hypo">如果 <em>${esc(cur.act)}</em>，那么${esc(cur.res)}。</div>
+        <div class="co-act"><span class="t">最小动作</span><span class="v">${esc(cur.act)}</span></div>
+        <div class="co-evi"><span class="lb">${day>1?"昨天":"起点"}</span><span>${evi}</span></div>
+        <div class="co-btns">
+          <button class="primary" id="coDone" ${todayLog==="on"?"disabled":""}>${todayLog==="on"?"今天做到了 ✓":"今天做到了"}</button>
+          <button id="coMiss" ${todayLog==="miss"?"disabled":""}>${todayLog==="miss"?"今天没做到":"没做到"}</button>
+        </div>
+        <div class="co-why" id="coWhy"><input id="coWhyIn" maxlength="60" placeholder="是什么挡住的？一句话，不用自责">
+          <button id="coWhyOk">记下</button></div>
+        <div class="co-more"><span id="coFinish">${over?"结束并写结论":"现在结束，写结论"}</span><span id="coSwap">换一个实验</span><span id="coAgain">从今天重来</span></div>
+      </div>`;
+
+    const mark=(v,why)=>{
+      cur.logs=cur.logs||{}; cur.logs[TODAY()]=v;
+      if(why!==undefined){ cur.why=cur.why||{}; if(why) cur.why[TODAY()]=why; }
+      save(); paintExp(); paintGrowth();
+    };
+    const bd=document.getElementById("coDone"), bm=document.getElementById("coMiss");
+    if(bd) bd.onclick=()=>{ mark("on"); toast("记下了 · 第 "+Math.min(7,Math.max(1,diffD(cur.start,TODAY())+1))+" 天"); };
+    if(bm) bm.onclick=()=>{ document.getElementById("coWhy").classList.add("on");
+      var i=document.getElementById("coWhyIn"); if(i) i.focus(); };
+    const ok=document.getElementById("coWhyOk");
+    if(ok) ok.onclick=()=>{
+      const i=document.getElementById("coWhyIn");
+      mark("miss",(i&&i.value||"").trim()); toast("记下了 · 明天接上就行");
+    };
+    const wi=document.getElementById("coWhyIn");
+    if(wi) wi.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); ok&&ok.click(); } };
+
+    const fin=document.getElementById("coFinish");
+    if(fin) fin.onclick=()=>archive("结束");
+    const sw=document.getElementById("coSwap");
+    if(sw) sw.onclick=()=>{
+      if(!confirm("换掉这个实验？它会归档到下面，可以补一句结论。")) return;
+      archive("换掉");
+    };
+    const ag=document.getElementById("coAgain");
+    if(ag) ag.onclick=()=>{ cur.start=TODAY(); cur.logs={}; cur.why={}; save(); paintExp(); toast("从今天重新数七天"); };
+  }
+
+  function archive(how){
+    const cur=S.cur; if(!cur) return;
+    const logs=cur.logs||{};
+    const on=Object.keys(logs).filter(k=>logs[k]==="on").length;
+    const miss=Object.keys(logs).filter(k=>logs[k]==="miss").length;
+    S.past.unshift(Object.assign({},cur,{ end:TODAY(), on:on, miss:miss, verdict:"" }));
+    S.cur=null; save();
+    paintExp(); paintGrowth();
+    toast(how==="换掉"?"已归档 · 下面可以补一句结论":"已结束 · 在下面写一句结论，这条才算有结果");
+  }
+
+  // ---------- 今日一问 ----------
+  const dayN=()=>Math.floor(Date.parse(TODAY()+"T00:00:00")/86400000);
+  function todayQ(){ const n=dayN(); return QS[((n%QS.length)+QS.length)%QS.length]; }
+  // 每个教练的问句也按天轮换：同一句话挂一周，就变成墙上的标语了
+  function askOf(who){
+    const arr=ASK[who]||[]; if(!arr.length) return "";
+    const n=dayN()+((who.charCodeAt(1)||0)%7);
+    return arr[((n%arr.length)+arr.length)%arr.length];
+  }
+  function paintQ(){
+    const box=document.getElementById("coQ"); if(!box) return;
+    const q=todayQ(), t=TODAY();
+    const rec=S.ans[t];
+    const total=Object.keys(S.ans).length;
+    box.innerHTML=`
+      <div class="qhead">
+        <span class="qav" style="background:${colOf(q.who)}">${esc(nameOf(q.who).slice(0,1))}</span>
+        <span class="qwho">${esc(nameOf(q.who))}</span>
+        <span class="qtag">今日一问</span>
+      </div>
+      <div class="qtext">${esc(q.q)}</div>
+      ${rec?`<div class="qans" id="qAnsBox">${esc(rec.a)}<span class="ed" id="qEdit">改一改</span></div>
+             ${q.e?`<div class="qecho"><span class="lb">回响</span>${esc(q.e)}</div>`:""}`
+           :`<textarea id="qIn" maxlength="600" placeholder="写两句，不必完整。想到哪儿写到哪儿。"></textarea>
+             <div class="qfoot"><span class="hint">存在本机。攒多了，我按你的原话回你。</span>
+               <button id="qOk">记下来</button></div>`}
+      <div class="qall${box.dataset.open==="1"?" on":""}" id="qAll">${
+        total?Object.keys(S.ans).sort().reverse().slice(0,14).map(d=>`<div class="it">
+          <div class="qd">${esc(d)}</div>
+          <div class="qq">${esc((S.ans[d]||{}).q||"")}</div>
+          <div class="qa">${esc((S.ans[d]||{}).a||"")}</div></div>`).join("")
+        :'<div class="none" style="font-size:11.5px;color:var(--muted)">还没有回答。第一个问题往往最难，也最值钱。</div>'
+      }</div>
+      <div class="qfoot" style="margin-top:12px;padding-top:11px;border-top:1px dashed var(--line)">
+        <span class="hint" id="qCnt" style="cursor:pointer">已回答 ${total} 个 · ${box.dataset.open==="1"?"收起":"看全部"}</span>
+      </div>`;
+
+    const ok=document.getElementById("qOk");
+    if(ok) ok.onclick=()=>{
+      const i=document.getElementById("qIn"); const v=(i&&i.value||"").trim();
+      if(!v){ toast("写一句就好，短也行"); return; }
+      S.ans[t]={q:q.q,who:q.who,a:v}; save(); paintQ(); paintGrowth(); toast("记下了");
+    };
+    const ed=document.getElementById("qEdit");
+    if(ed) ed.onclick=()=>{ const v=rec.a; S.ans[t]={q:q.q,who:q.who,a:""}; delete S.ans[t]; save();
+      paintQ(); const i=document.getElementById("qIn"); if(i){ i.value=v; i.focus(); } };
+    const cnt=document.getElementById("qCnt");
+    if(cnt) cnt.onclick=()=>{ box.dataset.open=box.dataset.open==="1"?"0":"1";
+      document.getElementById("qAll").classList.toggle("on",box.dataset.open==="1"); paintQ(); };
+  }
+
+  // ---------- 四位教练 ----------
+  function paintAdvisors(){
+    const box=document.getElementById("advisorCards"); if(!box) return;
+    if(!ADVISORS.length){ box.innerHTML='<div class="empty">还没有专家</div>'; return; }
     box.innerHTML=ADVISORS.map(a=>{
       const col=ADV_COLOR[a.domain]||"var(--accent)";
-      const cats=(a.categories||[]).map(c=>`<span>${esc(CAT[c]?CAT[c].name:c)}</span>`).join("");
       const cnt=ADVICE.filter(v=>v.advisor===a.id).length;
-      return `<div class="card ad-card">
-        <div class="ad-head">
-          <div class="ad-avatar" style="background:${col}">${esc((a.name||"?").slice(0,1))}</div>
-          <div><div class="ad-name">${esc(a.name)}</div><div class="ad-title">${esc(a.title)} · 已指导 ${cnt} 次</div></div>
-          <div class="ad-cats">${cats}</div>
-        </div>
-        <div class="ad-view">${esc(a.view)}</div>
-        <div class="ad-plans">
-          <div class="ad-plan short"><b>短期规划</b>${esc(a.short||"")}</div>
-          <div class="ad-plan long"><b>长期规划</b>${esc(a.long||"")}</div>
+      const open=(box.dataset.open===a.id)?" open":"";
+      const asked=S.asked.filter(x=>x.who===a.id).length;
+      return `<div class="co-row${open}" data-id="${esc(a.id)}">
+        <div class="co-h"><span class="av" style="background:${col}">${esc((a.name||"?").slice(0,1))}</span>
+          <div><div class="nm">${esc(a.name)}</div><div class="tt">${esc(a.title)}${cnt?" · 指导过 "+cnt+" 次":""}</div></div>
+          <span class="ar">›</span></div>
+        <div class="co-askline"><b>他想问</b><span>${esc(askOf(a.id))}</span></div>
+        <div class="co-body">
+          <div class="co-view">${esc(a.view||"")}</div>
+          <div class="ad-plans">
+            <div class="ad-plan short"><b>这周先做</b>${esc(a.short||"")}</div>
+            <div class="ad-plan long"><b>长期方向</b>${esc(a.long||"")}</div>
+          </div>
+          <span class="co-askbtn" data-ask="${esc(a.id)}">我有问题要问 ${esc(a.name)} →</span>
+          ${asked?`<div style="font-size:10.5px;color:var(--muted);margin-top:7px">已攒下 ${asked} 个问题，下次对话会一起给我</div>`:""}
+          <div class="co-askform" data-form="${esc(a.id)}">
+            <input maxlength="120" placeholder="把问题写成一句话，越具体越好">
+            <button data-send="${esc(a.id)}">记下</button></div>
         </div>
       </div>`;
     }).join("");
+
+    box.querySelectorAll(".co-row").forEach(row=>{
+      row.querySelector(".co-h").onclick=()=>{
+        const id=row.dataset.id;
+        box.dataset.open=(box.dataset.open===id)?"":id;
+        paintAdvisors();
+      };
+    });
+    box.querySelectorAll("[data-ask]").forEach(b=>{
+      b.onclick=e=>{ e.stopPropagation();
+        const f=box.querySelector('[data-form="'+b.dataset.ask+'"]');
+        if(f){ f.classList.add("on"); const i=f.querySelector("input"); if(i) i.focus(); }
+      };
+    });
+    box.querySelectorAll("[data-send]").forEach(b=>{
+      b.onclick=e=>{ e.stopPropagation();
+        const f=b.parentNode, i=f.querySelector("input"), v=(i&&i.value||"").trim();
+        if(!v){ toast("写一句就好"); return; }
+        S.asked.push({who:b.dataset.send,q:v,d:TODAY()}); save();
+        paintAdvisors(); toast("记下了 · 下次对话我会照着这个问");
+      };
+    });
   }
+
+  // ---------- 成长证据 ----------
+  function paintGrowth(){
+    const nums=document.getElementById("coNums"), past=document.getElementById("coPast");
+    if(!nums||!past) return;
+    let days=0;
+    try{ days=new Set((E||[]).map(e=>e.date).filter(Boolean)).size; }catch(e){ days=0; }
+    const expN=S.past.length+(S.cur?1:0);
+    const ansN=Object.keys(S.ans).length;
+    nums.innerHTML=`<div><b>${expN}</b><span>个实验</span></div>
+      <div><b>${days}</b><span>天记录</span></div>
+      <div><b>${ansN}</b><span>个回答</span></div>`;
+
+    if(!S.past.length){
+      past.innerHTML='<div class="none">第一个实验结束后会出现在这里。<br>这里不看连续多少天，只看一件事：你做的那件小事，到底有没有用。</div>';
+      return;
+    }
+    past.innerHTML=S.past.slice(0,8).map((p,i)=>{
+      const tot=(p.on||0)+(p.miss||0);
+      return `<div class="it" data-p="${i}">
+        <div class="d">${esc(md(p.start))} → ${esc(md(p.end||p.start))} · 记了 ${tot} 天</div>
+        <div class="b">${esc(p.act)}<i>做到 ${p.on||0}/${tot||7}</i></div>
+        <div class="v">${p.verdict?("结论：<b>"+esc(p.verdict)+"</b>"):'<span style="color:var(--accent);cursor:pointer" data-v="'+i+'">补一句结论 →</span>'}</div>
+      </div>`;
+    }).join("");
+    past.querySelectorAll("[data-v]").forEach(el=>el.onclick=()=>{
+      const i=+el.dataset.v; const p=S.past[i];
+      const v=prompt("这七天，它到底有没有用？一句话就行。",p.verdict||"");
+      if(v===null) return;
+      p.verdict=String(v).trim(); save(); paintGrowth();
+    });
+  }
+
+  // ---------- 首页的一条：把最小动作放回"做决定的地方" ----------
+  function paintHome(){
+    const box=document.getElementById("coHome"); if(!box) return;
+    const cur=S.cur;
+    if(!cur){ box.innerHTML=""; return; }
+    const t=TODAY(), st=(cur.logs||{})[t];
+    const day=Math.min(7,Math.max(1,diffD(cur.start,t)+1));
+    box.innerHTML=`<div class="co-strip${st==="on"?" done":""}" id="coStrip">
+      <span class="ck">${st==="on"?"✓":""}</span>
+      <span class="tx">${esc(cur.act)}</span>
+      <span class="go">${st==="on"?"今天做完了":(st==="miss"?"明天接上":"第 "+day+" 天 · 做到就点")}</span>
+    </div>`;
+    const el=document.getElementById("coStrip");
+    if(el) el.onclick=()=>{
+      if(st==="on"){ window._goPanel&&window._goPanel("advisor"); return; }
+      cur.logs=cur.logs||{}; cur.logs[t]="on"; save();
+      paintHome(); paintExp();
+      toast("记下了 · 这就是今天为它做的事");
+    };
+  }
+  window._paintHomeCoach=paintHome;
+
+  function paintAll(){ paintExp(); paintQ(); paintAdvisors(); paintGrowth(); paintHome(); }
+  window._paintCoach=paintAll;   // go() 里进页面时调用，保证数据是新的
+
+  // ---------- 指导记录（保留，折叠起来） ----------
   const list=document.getElementById("adviceList");
   const pills=document.getElementById("advicePills");
-  function render(hz){
-    const rows=ADVICE.filter(v=>hz==="all"||v.horizon===hz).slice().sort((a,b)=>b.date.localeCompare(a.date));
-    if(!rows.length){list.innerHTML='<div class="empty">这个维度还没有指导记录</div>';return;}
+  function renderAdvice(hz){
+    if(!list) return;
+    const rows=ADVICE.filter(v=>hz==="all"||v.horizon===hz).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    if(!rows.length){ list.innerHTML='<div class="empty">这个维度还没有指导记录</div>'; return; }
     list.innerHTML=rows.map(v=>{
       const ad=ADVISORS.find(a=>a.id===v.advisor);
       const col=ad?(ADV_COLOR[ad.domain]||"var(--accent)"):"var(--accent)";
@@ -3773,11 +4314,19 @@ window._renderGoals=renderGoals;
       </div>`;
     }).join("");
   }
-  pills.querySelectorAll(".pill").forEach(p=>p.onclick=()=>{
+  if(pills) pills.querySelectorAll(".pill").forEach(p=>p.onclick=()=>{
     pills.querySelectorAll(".pill").forEach(x=>x.classList.remove("on"));
-    p.classList.add("on"); render(p.dataset.a);
+    p.classList.add("on"); renderAdvice(p.dataset.a);
   });
-  render("all");
+  renderAdvice("all");
+  const advFold=document.getElementById("advFold"), advBody=document.getElementById("advBody");
+  if(advFold&&advBody) advFold.onclick=()=>{
+    const on=advBody.style.display==="none";
+    advBody.style.display=on?"block":"none";
+    advFold.textContent=on?"收起 ▴":"展开 ▾";
+  };
+
+  paintAll();
 })();
 
 // ============ 速记：一句话进来，自动归类（分类 / 形态 / 数值 / 目标 / 待办）============
