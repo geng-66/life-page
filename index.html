@@ -1971,7 +1971,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1220";
+var VER="1221";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2044,12 +2044,29 @@ function pathOf(){ return cfg.path||"life-sync.json"; }
 function branchOf(){ return cfg.branch||"main"; }
 function ghHead(){ return {Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json"}; }
 
+/* 带超时的请求。手机网络对 api.github.com 时常"连上了但不回包"，
+   裸 fetch 会一直挂着——人看到的就是永远转圈，连错误都没有。
+   到点主动 abort，把它变成一条看得见的报错。 */
+function fetchT(url,opts,ms){
+  ms=ms||12000;
+  if(typeof AbortController!=="function") return fetch(url,opts);
+  var ac=new AbortController(), t=setTimeout(function(){ try{ac.abort();}catch(e){} },ms);
+  var o={}; for(var k in (opts||{})) o[k]=opts[k]; o.signal=ac.signal;
+  return fetch(url,o).then(function(r){ clearTimeout(t); return r; },
+    function(e){ clearTimeout(t); throw e; });
+}
+function netErr(e,ms){
+  var ab=e&&(e.name==="AbortError"||e.code===20);
+  if(ab) return new Error("连不上 GitHub：等了 "+Math.round((ms||12000)/1000)+" 秒没回包。手机网络常把 api.github.com 挡住，换个网络或稍后再点一次「解锁」。");
+  return new Error("连不上 GitHub（网络断了，或被浏览器拦了跨域）。");
+}
+
 async function ghGet(){
   var url=API+"/repos/"+cfg.repo+"/contents/"+encodeURI(pathOf())
     +"?ref="+encodeURIComponent(branchOf())+"&t="+Date.now();
   var r;
-  try{ r=await fetch(url,{headers:ghHead(),cache:"no-store"}); }
-  catch(e){ throw new Error("连不上 GitHub（网络断了，或被浏览器拦了跨域）。"); }
+  try{ r=await fetchT(url,{headers:ghHead(),cache:"no-store"},12000); }
+  catch(e){ throw netErr(e,12000); }
   if(r.status===404) return null;
   if(r.status===401) throw new Error("令牌无效或已过期。");
   if(r.status===403) throw new Error("令牌权限不够：需要这个仓库的 Contents 读写。");
@@ -2064,9 +2081,9 @@ async function ghPut(text,sha){
   if(sha) body.sha=sha;
   var r;
   try{
-    r=await fetch(API+"/repos/"+cfg.repo+"/contents/"+encodeURI(pathOf()),
-      {method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ghHead()),body:JSON.stringify(body)});
-  }catch(e){ throw new Error("连不上 GitHub（网络断了，或被浏览器拦了跨域）。"); }
+    r=await fetchT(API+"/repos/"+cfg.repo+"/contents/"+encodeURI(pathOf()),
+      {method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ghHead()),body:JSON.stringify(body)},25000);
+  }catch(e){ throw netErr(e,25000); }
   if(r.status===409||r.status===422) throw new Error("云端刚被别处改过，先下拉再传。");
   if(r.status===401) throw new Error("令牌无效或已过期。");
   if(r.status===403) throw new Error("令牌权限不够：需要这个仓库的 Contents 读写。");
@@ -2211,6 +2228,7 @@ var TPL=
 +       '页面代码是公开的，<b>密文和口令都不在里面</b>。</p>'
 +       '<p>换设备、换浏览器都要重新填一次；公共电脑上用完点下面「忘掉这台设备」。</p>'
 +     '</details>'
++     '<span class="sg-reset" id="sgSkip" style="display:none">连不上？先空着进面板，稍后用「我的 → 数据管理 → 导入」把记录放回来</span>'
 +     '<span class="sg-reset" id="sgReset">忘掉这台设备（清掉令牌、口令与本机缓存）</span>'
 +   '</div>'
 +   '<div id="sgBusy" style="display:none"><p class="sg-busy"><span class="sg-spin"></span><span id="sgBusyTxt"></span></p>'
@@ -2226,6 +2244,7 @@ function buildGate(){
   document.documentElement.appendChild(G);
   q("#sgGo").onclick=unlock;
   q("#sgReset").onclick=reset;
+  var sk=q("#sgSkip"); if(sk) sk.onclick=skipEmpty;
   Array.prototype.forEach.call(G.querySelectorAll("input"),function(inp){
     inp.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.keyCode===13){ e.preventDefault(); unlock(); } });
   });
@@ -2242,6 +2261,7 @@ function showGate(err){
   q("#sgToken").value=cfg.token||"";
   q("#sgPass").value=pass||"";
   q("#sgAuto").checked=cfg.auto!==false;
+  var sk=q("#sgSkip"); if(sk) sk.style.display="none";
   setErr(err||"");
 }
 function setErr(m){ var a=q("#sgErr"),b=q("#sgErr2"); if(a) a.textContent=m||""; if(b) b.textContent=m||""; }
@@ -2272,7 +2292,16 @@ async function unlock(){
     cfg=keepCfg; pass=keepPass;
     unbusy();
     setErr((e&&e.message)||String(e));
+    offerSkip();
   }
+}
+/* 云端这次取不到，也不能把人锁在门外：记录还在云端，先让他进得去，
+   等网络好了后台 remoteCheck 会自动把它补下来。 */
+function offerSkip(){ var sk=q("#sgSkip"); if(sk) sk.style.display=""; }
+function skipEmpty(){
+  if(booted) return;
+  if(!confirm("云端这次没取到。\n\n先进去只是让你能操作，面板现在是空的。\n记录仍然在云端，网络恢复后会自动补下来；也可以「我的 → 数据管理 → 导入」放回你导出的 data.js。\n\n继续？")) return;
+  finish("云端这次没取到，面板是空的。网络好了会自动补；也可以去「我的 → 数据管理 → 导入」放回记录。");
 }
 function reset(){
   if(!confirm("忘掉这台设备？\n\n会清掉：仓库设置、访问令牌、口令、以及这台设备缓存的明文数据。\n不会动：私有仓库里的密文。\n\n下次要重新填一遍。")) return;
@@ -2433,6 +2462,7 @@ function start(){
     }).catch(function(e){
       unbusy();
       setErr((e&&e.message)||String(e));
+      offerSkip();
     });
     return;
   }
