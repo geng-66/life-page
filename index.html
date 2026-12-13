@@ -1372,6 +1372,9 @@
 
 var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
+// 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
+// 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
+var VER="1213c";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -1682,11 +1685,32 @@ function finish(warn){
   booted=true;
   try{ window.__boot(); }catch(e){ console.error("[boot]",e); }
   mountPill();
+  // 落地之后面板会把快照补字段、重排键序，写进去的那个指纹就跟"本机现在的样子"对不上，
+  // 胶囊会一直喊"有改动未上传"（面板没画到同步卡时，它连重算都不会做）。
+  // 这里补一手：等面板起稳，用本机视图重算一次指纹。
+  if(lsGet("life-just-applied")){
+    setTimeout(function(){
+      try{
+        var lh=liveHash();
+        if(!lh) return;
+        var m=jget(K_META,{});
+        if(m.lastHash!==lh){ m.lastHash=lh; lsSet(K_META,JSON.stringify(m)); META=m; paintPill(); }
+      }catch(e){}
+    },600);
+  }
   if(warn) setTimeout(function(){ toast(warn); },700);
   setTimeout(remoteCheck,1800);
 }
 
 function start(){
+  // 版本自检：老页面留在缓存里会一直跑旧逻辑，这里换版本就带参数重进一次，强制取新文件。
+  var seen=lsGet("sg-ver");
+  if(seen!==VER){
+    lsSet("sg-ver",VER);
+    if(!/[?&]v=/.test(location.search)){
+      try{ location.replace(location.pathname+"?v="+VER); return; }catch(e){}
+    }
+  }
   // 刚在本页下拉过并 reload：本机已是云端那份，别再拉一次（也避免离线时拉不动）
   var just=sess(JUST); if(just) sess(JUST,null);
   cfg=jget(K_CFG,{}); pass=lsGet(K_PASS)||""; META=jget(K_META,{});
