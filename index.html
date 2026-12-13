@@ -4895,6 +4895,10 @@ window._renderGoals=renderGoals;
   let CFG=readJSON(CFG_KEY,{}), META=readJSON(META_KEY,{});
   const PASS=()=>STORE.get(PASS_KEY)||"";
   const textarea=$("syncText"), box=$("syncMoveBox");
+  // 自动上传控制器：挂 window 上，整页重绘后仍是同一个对象，定时器/写入标志都放这儿。
+  // 发布版（门禁外壳）自带屏角胶囊自动上传，SHELL 为真时面板这套不装，避免一条改动传两遍。
+  const AUTO=window.__lifeAuto||(window.__lifeAuto={timer:null,writing:false,schedule:null});
+  const SHELL=!!window.__SHELL;
 
   function toast(msg){
     const t=document.createElement("div"); t.className="toast"; t.textContent=msg;
@@ -5027,15 +5031,23 @@ window._renderGoals=renderGoals;
     busy("正在加密…");
     return JSON.stringify(await encrypt(PASS(),payload));
   }
-  async function doUp(known){
+  async function doUp(known,auto){
     const text=await build();
     busy("正在上传…");
-    let sha=known;
+    let sha=known, remoteChanged=false;
     if(sha===undefined){ const r=await ghGet(); sha=r?r.sha:null; }
-    await ghPut(text,sha);
-    META=Object.assign({},META,{lastUp:new Date().toISOString(),lastHash:localHash()});
+    // 自动上传的冲突保护：云端在我们上次同步之后被动过就停手，绝不静默覆盖手机记的新内容。
+    // 手动点上传不受此限（用户明确点了就是他的决定，sha 不匹配 GitHub 会 409 兜底）。
+    if(auto && META.remoteSha && sha && sha!==META.remoteSha) remoteChanged=true;
+    if(remoteChanged){
+      setState("<em>云端在别处改过（手机记了新东西），没敢自动覆盖。点「⇅ 同步」合并一下。</em>","warn");
+      setTimeout(paint,9000); return;
+    }
+    const jr=await ghPut(text,sha);
+    const newSha=(jr&&jr.content&&jr.content.sha)||sha||null;
+    META=Object.assign({},META,{lastUp:new Date().toISOString(),lastHash:localHash(),remoteSha:newSha});
     STORE.set(META_KEY,JSON.stringify(META));
-    paint(); toast("✓ 已加密上传");
+    paint(); toast(auto?"✓ 已自动上传":"✓ 已加密上传");
   }
   async function doDown(){
     needCfg();
@@ -5043,19 +5055,22 @@ window._renderGoals=renderGoals;
     const r=await ghGet();
     if(!r) throw new Error("远端还没有这个文件，先上传一次。");
     busy("正在解密…");
-    applyPayload(await decrypt(PASS(), JSON.parse(r.text)),"下载");
+    applyPayload(await decrypt(PASS(), JSON.parse(r.text)), r.sha);
   }
-  function applyPayload(p){
+  function applyPayload(p,remoteSha){
     if(!p||!p.snap||typeof p.snap!=="object"||!Array.isArray(p.snap.entries))
       throw new Error("内容不像一份完整的同步快照，没敢覆盖本地。");
+    AUTO.writing=true;   // 这一串写入是落地，别被自动上传当成"本地改动"
     STORE.set("life-base-override",JSON.stringify(p.snap));
     saveOV(p.ov||{});
     STORE.set(META_KEY,JSON.stringify({
       lastUp:p.updated||null, lastDown:new Date().toISOString(),
-      lastHash:hashStr(JSON.stringify(p.snap))}));
+      lastHash:hashStr(JSON.stringify(p.snap)),
+      remoteSha:remoteSha||null}));
     // 上面这个 lastHash 是按"上传那台机器的原始快照"算的，落地后会被 mergedData 补齐/重排，
     // 所以留个标记，重载后由 paint() 用当前数据重算一次，避免一打开就报"有改动未上传"。
     STORE.set("life-just-applied","1");
+    AUTO.writing=false;
     // 整页重载最保险：基座换了一整份，各页的缓存全得重算
     try{ location.hash="manage&saved=1"; }catch(e){}
     location.reload();
@@ -5069,12 +5084,12 @@ window._renderGoals=renderGoals;
     busy("正在解密云端…");
     const remote=await decrypt(PASS(), JSON.parse(r.text));
     const remoteNewer=remote.updated&&META.lastUp&&remote.updated>META.lastUp;
-    if(!localChanged){ applyPayload(remote); return; }
+    if(!localChanged){ applyPayload(remote,r.sha); return; }
     if(!remoteNewer){ await doUp(r.sha); return; }
     const useLocal=confirm(
       "两边都改过：\n\n云端在 "+fmt(remote.updated)+" 更新过\n本地有 "+ovCount()+" 处新改动\n\n"
       +"「确定」= 用本地覆盖云端\n「取消」= 丢掉本地改动、用云端");
-    if(useLocal) await doUp(r.sha); else applyPayload(remote);
+    if(useLocal) await doUp(r.sha); else applyPayload(remote,r.sha);
   }
 
   // ---------- 手动搬运：零配置也能跨设备 ----------
@@ -5139,9 +5154,37 @@ window._renderGoals=renderGoals;
     $("syncPass").value=""; $("syncRepo").value=""; $("syncToken").value="";
     paint(); toast("已清除");
   };
+  // ---------- 自动上传：改完几秒后自己加密传上云 ----------
+  // 触发点：任何写进 life-edits-v1 的编辑（记一条、改目标、勾待办……都汇到 saveOV）。
+  // 只在本机面板生效；发布版由外壳胶囊接管（SHELL 为真就跳过），免得一条改动传两遍。
+  const liveChanged=()=>{ try{ return localHash()!==META.lastHash; }catch(e){ return false; } };
+  function scheduleAuto(){
+    if(SHELL) return;
+    if(!CFG.repo||!CFG.token||!PASS()) return;   // 没配好就不折腾
+    clearTimeout(AUTO.timer);
+    AUTO.timer=setTimeout(async()=>{
+      if(AUTO.writing||AUTO.busy) return;
+      if(!liveChanged()) return;                  // 可能刚刚手动传过了
+      AUTO.busy=true;
+      try{ await doUp(undefined,true); }
+      catch(e){ setState("<em>自动上传没成功："+(e&&e.message?e.message:e)+"</em>","warn"); setTimeout(paint,9000); }
+      finally{ AUTO.busy=false; }
+    },7000);
+  }
+  if(!SHELL && !window.__lifeAutoHooked){
+    window.__lifeAutoHooked=true;
+    const _set=STORE.set;
+    STORE.set=function(k,v){
+      const r=_set.apply(this,arguments);
+      try{ if(!AUTO.writing && k===EDIT_KEY) scheduleAuto(); }catch(e){}
+      return r;
+    };
+  }
+
   window._syncPaint=paint;
   // 留一个小接口给自测和排查：加密/解密是纯函数，不碰网络，可以直接验
-  window._syncAPI={encrypt,decrypt,snapshot,ovCount,hashStr,cfg:()=>CFG,meta:()=>META};
+  window._syncAPI={encrypt,decrypt,snapshot,ovCount,hashStr,cfg:()=>CFG,meta:()=>META,
+    scheduleAuto,doUp,refreshMeta:()=>{ META=readJSON(META_KEY,{}); }};
   paint();
 })();
 
