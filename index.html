@@ -1910,11 +1910,13 @@
       <div class="quad-desc">这里的改动会立刻反映到所有页面。改动暂存在这台设备的浏览器里；点「导出 data.js」下载后替换 life-log/data.js，助手下次也能读到、也不会因清缓存丢失。「撤销全部本地改动」可回到文件原始状态。</div>
       <div class="mg-toolbar">
         <button class="mg-btn primary" id="mgExport">↓ 导出 data.js</button>
+        <button class="mg-btn" id="mgBackup">⤓ 全量备份</button>
         <button class="mg-btn" id="mgCopy">复制内容</button>
         <button class="mg-btn danger" id="mgReset">↺ 撤销全部本地改动</button>
       </div>
       <div class="mg-notice" id="mgNotice"></div>
       <div class="mg-scale" id="mgScale"></div>
+      <div class="mg-scale" id="mgStore"></div>
     </div>
     <div class="card" style="margin-top:14px">
       <div class="mg-tabs" id="mgTabs"></div>
@@ -1971,10 +1973,11 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1222";
+var VER="1223";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
-var ITER=210000;                          // 从 index.html 读，见 build_publish.py
+var ITER=600000;                          // 从 index.html 读，见 build_publish.py
+var ITER_OLD=210000;                        // 老密文的迭代次数：只读兼容，别删（删了历史密文全解不开）
 var API="https://api.github.com";
 var JUST="sg-just-synced";
 
@@ -2012,10 +2015,10 @@ function subtle(){
     throw new Error("这个浏览器不给用加密接口（要 https 或 localhost 才行）。");
   return window.crypto.subtle;
 }
-async function derive(pw,salt){
+async function derive(pw,salt,iter){
   var s=subtle();
   var raw=await s.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
-  return s.deriveKey({name:"PBKDF2",salt:salt,iterations:ITER,hash:"SHA-256"},raw,
+  return s.deriveKey({name:"PBKDF2",salt:salt,iterations:(iter|0)||ITER,hash:"SHA-256"},raw,
     {name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
 async function seal(pw,obj){
@@ -2028,7 +2031,8 @@ async function seal(pw,obj){
 }
 async function unseal(pw,enc){
   if(!enc||!enc.ct) throw new Error("这不是一份同步密文。");
-  var s=subtle(), key=await derive(pw,ub64(enc.salt)), buf;
+  // 按密文自报的 it 解：口令没变、老密文也照样能开，升级迭代次数不该把数据锁死
+  var s=subtle(), key=await derive(pw,ub64(enc.salt),(enc.it|0)||ITER_OLD), buf;
   try{ buf=await s.decrypt({name:"AES-GCM",iv:ub64(enc.iv)},key,ub64(enc.ct)); }
   catch(e){ throw new Error("口令不对，解不开。"); }
   return JSON.parse(new TextDecoder().decode(buf));
@@ -3162,6 +3166,7 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     if(p==="mine"&&window._paintMine){ try{ window._paintMine(); }catch(e){} }
     // 数据规模要序列化整份数据，进这一页才算
     if(p==="manage"&&window._paintScale){ try{ window._paintScale(); }catch(e){} }
+    if(p==="manage"&&window._paintStore){ try{ window._paintStore(); }catch(e){} }
     // 手记列表开机不画，第一次点进来才画
     if(p==="log"&&window.__paintLog){ try{ window.__paintLog(); }catch(e){} }
     // 教练页的"今日一问"按日期轮转、实验按天推进：每次进页面都重画一次，不然会停在上次打开的那天
@@ -6172,7 +6177,8 @@ window._renderGoals=renderGoals;
     }
   }
   window._paintScale=paintScale;
-  if(document.getElementById("p-manage").classList.contains("on")) paintScale();
+  window._paintStore=paintStore;   // 数据管理页每次进来重算一次存储状态（可能刚被系统回收过）
+  if(document.getElementById("p-manage").classList.contains("on")){ paintScale(); paintStore(); }
 
   // 每类：key → 字段名与输入类型；_title/_sub 用于在列表里显示
   const TYPES={
@@ -6500,6 +6506,63 @@ window._renderGoals=renderGoals;
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     flash("已导出 data.js，请用下载的文件替换 life-log/data.js，然后刷新面板。");
   }
+  // ---------- 全量备份（跟「导出 data.js」不是一回事） ----------
+  // 导出 data.js 是为了回写源文件：JS 格式、给人看、带注释。
+  // 这个是为了「3-2-1 备份」：纯 JSON、带条数与校验和，扔到移动硬盘/网盘/任何地方，
+  // 十年后拿任何工具都能读出来，不依赖这个面板还在不在。
+  const sum32=s=>{ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(16).padStart(8,"0"); };
+  function backupPack(){
+    const md=mergedData(), data={}, counts={};
+    Object.keys(md).forEach(k=>{
+      data[k]=Array.isArray(md[k]) ? md[k].map(cleanEntity) : md[k];
+      if(Array.isArray(md[k])) counts[k]=md[k].length;
+    });
+    if(window._briefExport){
+      const bf=window._briefExport();
+      data.briefs=(bf.briefs||[]).slice(0,30);
+      data.briefConfig=bf.briefConfig||{};
+      counts.briefs=(data.briefs||[]).length;
+    }
+    const body=JSON.stringify(data);
+    return {app:"life-log",kind:"full-backup",v:1,at:new Date().toISOString(),
+      counts,bytes:body.length,sum:sum32(body),data};
+  }
+  function doBackup(){
+    const pack=backupPack(), text=JSON.stringify(pack,null,1);
+    // 自检：刚生成的这份必须能原样解析回来且校验和一致。
+    // "文件看着导出了、其实缺一半"是最坑的失败方式，宁可不让人以为自己有备份。
+    let ok=false;
+    try{ const back=JSON.parse(text); ok=(back.sum===pack.sum && JSON.stringify(back.data)===JSON.stringify(pack.data)); }catch(e){ ok=false; }
+    const blob=new Blob([text],{type:"application/json;charset=utf-8"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="life-backup-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    const tot=Object.values(pack.counts).reduce((s,n)=>s+n,0);
+    flash(ok
+      ? "已导出全量备份："+tot+" 条 · "+Math.round(pack.bytes/1024)+" KB · 校验和 "+pack.sum+"。存到离线介质上才算数。"
+      : "备份自检没通过，先别删旧备份 —— 把这个现象告诉我。");
+  }
+  // ---------- 存储健康 ----------
+  // 记录只在这台设备的浏览器里：最大的风险不是泄露，是"空间紧张时被当缓存清掉"。
+  // persist() 拿到之后浏览器就不能静默回收；拿不到也至少让人看见风险，而不是以为稳。
+  async function paintStore(){
+    const el=document.getElementById("mgStore"); if(!el) return;
+    let locked=false, used="", quota="";
+    try{ if(navigator.storage&&navigator.storage.persisted) locked=await navigator.storage.persisted(); }catch(e){}
+    try{
+      if(navigator.storage&&navigator.storage.estimate){
+        const q=await navigator.storage.estimate();
+        if(q&&q.quota){ quota=(q.quota/1048576).toFixed(0)+" MB"; used=(q.usage/1048576).toFixed(1)+" MB"; }
+      }
+    }catch(e){}
+    el.textContent=locked
+      ? ("存储：已锁定，浏览器不会自动清理"+(used?" · 已用 "+used+" / "+quota:""))
+      : ("存储：未锁定 —— 空间紧张时浏览器可能清掉本机数据。把本站「添加到主屏幕」再打开一次，多数机型会给出锁定"+(used?"（当前已用 "+used+"）":""));
+  }
+  document.getElementById("mgBackup").onclick=doBackup;
+  paintStore();
   document.getElementById("mgExport").onclick=download;
   document.getElementById("mgAdd").onclick=()=>openForm(null);
   document.getElementById("mgCopy").onclick=async()=>{
@@ -6701,7 +6764,11 @@ window._renderGoals=renderGoals;
 // 换后端（GitHub / 网盘 / 云数据库）只需替换 ghGet/ghPut 两个函数，上面全不用动。
 (function(){
   const CFG_KEY="life-sync-gh", META_KEY="life-sync-meta", PASS_KEY="life-sync-pass";
-  const ITER=210000;
+  // 新写入用 600000（OWASP 对 PBKDF2-SHA256 的建议量级）。220k 那档在低成本爆破面前偏薄。
+  // ITER_OLD 是**只读兼容**用的：老密文里自带 it 字段，解密时按它自己的数值算，
+  // 所以升级不需要迁移、也不会把已经存上去的数据锁死。
+  const ITER=600000;
+  const ITER_OLD=210000;
   const $=id=>document.getElementById(id);
   // 这几个引用会被"原地重绘"换掉（__rerender 会把 body 整个替换），所以必须是 let 且能重取。
   // 否则重绘后状态文字会写进已经脱离文档的旧节点，用户看到的永远是旧提示 —— 就像"点了没反应"。
@@ -6732,12 +6799,14 @@ window._renderGoals=renderGoals;
   }
 
   // ---------- 加密 ----------
-  async function deriveKey(pass, salt){
+  // iter 必须能传：老密文按它自己的 it 解，新密文按 ITER 生成。
+  // 硬编码成常量的写法在"升级迭代次数"这一刻就会把所有历史数据变成废纸。
+  async function deriveKey(pass, salt, iter){
     if(!(window.crypto&&crypto.subtle))
       throw new Error("这个浏览器不给用加密接口（crypto.subtle），换 Chrome / Edge 打开本文件。");
     const raw=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
     return crypto.subtle.deriveKey(
-      {name:"PBKDF2",salt,iterations:ITER,hash:"SHA-256"}, raw,
+      {name:"PBKDF2",salt,iterations:(iter|0)||ITER,hash:"SHA-256"}, raw,
       {name:"AES-GCM",length:256}, false, ["encrypt","decrypt"]);
   }
   async function encrypt(pass, obj){
@@ -6752,7 +6821,8 @@ window._renderGoals=renderGoals;
   async function decrypt(pass, enc){
     if(!enc||!enc.ct) throw new Error("这不是一份同步密文。");
     if(!(window.crypto&&crypto.subtle)) throw new Error("这个浏览器不给用加密接口。");
-    const key=await deriveKey(pass, ub64(enc.salt));
+    // 按密文自报的 it 解，没有则按老版本 220k —— 兼容行必须留着，否则升级一次老数据全打不开
+    const key=await deriveKey(pass, ub64(enc.salt), (enc.it|0)||ITER_OLD);
     let buf;
     try{ buf=await crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(enc.iv)}, key, ub64(enc.ct)); }
     catch(e){ throw new Error("口令不对，解不开。"); }
@@ -7266,6 +7336,21 @@ window.__rerender=function(page,msg){
 };
 
 if(window.__SHELL&&window.__SHELL.start){window.__SHELL.start();}else{window.__boot();}
+})();
+</script>
+<script>
+/* 本机存储持久化申请。单独一段，因为有两条硬约束：
+     1) build_publish 要求主脚本的启动标记必须唯一，不能往里加东西；
+     2) 这段失败了也绝不能让面板起不来 —— 它只是"更稳"，不是"必须"。 */
+(function(){
+  try{
+    if(!(navigator.storage&&navigator.storage.persist)) return;
+    navigator.storage.persisted().then(function(ok){
+      window.__storeLocked=!!ok;
+      if(ok) return;
+      return navigator.storage.persist().then(function(got){ window.__storeLocked=!!got; });
+    }).catch(function(){});
+  }catch(e){}
 })();
 </script>
 </body>
