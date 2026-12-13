@@ -1104,6 +1104,67 @@
   body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   /* 提示条原本离底 26px，正好压在导航条上——抬到导航条之上 */
   .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+
+  /* ===== 随手改：任何自己加进去的东西，都能原地改 ===== */
+  /* 每条内容右上角一个很淡的 ⋯：手机上点它、桌面上长按或双击它，都能打开修改面板。
+     不做成醒目的按钮，是因为它是兜底入口，不是主操作；但必须"找得到"。 */
+  .ed-dot{position:absolute;right:0;top:-2px;width:26px;height:26px;line-height:22px;
+    text-align:center;border:0;background:transparent;color:var(--muted);
+    font-size:15px;letter-spacing:1px;border-radius:8px;cursor:pointer;
+    opacity:.45;transition:opacity .15s,background .15s;padding:0}
+  .ed-dot:hover,.ed-dot:active{opacity:1;background:var(--panel2);color:var(--txt)}
+  @media(hover:none){ .ed-dot{opacity:.55} }
+  .note .ed-dot{top:2px;right:2px}
+  .q-item{position:relative}
+  /* 四象限格子只有半屏宽，塞个绝对定位的 ⋯ 会飘在字中间、跟着排又会挤窄文字，
+     所以这里不放按钮：长按一条就能改（桌面双击），格子里不添乱。 */
+  .rem-item{position:relative;padding-right:24px}
+  .rem-item .ed-dot{top:50%;transform:translateY(-50%);right:2px}
+  .q-item .ed-dot{top:-3px;right:-2px;width:22px;height:22px;line-height:18px;font-size:13px}
+  .idea-card .ed-dot{top:8px;right:8px}
+  .goal-card .ed-dot{display:none}   /* 目标卡片本来就有「编辑」按钮，不重复 */
+  .item.holding,.note.holding,.rem-item.holding,.q-item.holding,.idea-card.holding{
+    background:var(--panel2);border-radius:8px}
+  /* 修改面板：从底部升起的一张纸，不用跳页 */
+  .ed-mask{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:300;
+    display:flex;align-items:flex-end;justify-content:center;
+    animation:edFade .16s ease-out}
+  @keyframes edFade{from{opacity:0}to{opacity:1}}
+  .ed-sheet{width:min(520px,100%);background:var(--bg);border-radius:18px 18px 0 0;
+    padding:8px 14px calc(10px + env(safe-area-inset-bottom));
+    box-shadow:0 -8px 34px rgba(0,0,0,.34);animation:edUp .22s cubic-bezier(.2,.9,.3,1)}
+  @keyframes edUp{from{transform:translateY(60%)}to{transform:translateY(0)}}
+  .ed-grab{width:38px;height:4px;border-radius:4px;background:var(--line);margin:2px auto 10px}
+  .ed-hd{display:flex;gap:8px;align-items:flex-start;padding:2px 4px 12px;
+    border-bottom:1px solid var(--line);margin-bottom:6px}
+  .ed-tag{flex:0 0 auto;font-size:10px;padding:2px 8px;border-radius:20px;
+    background:var(--panel2);color:var(--muted);margin-top:2px}
+  .ed-pv{font-size:13px;color:var(--txt);line-height:1.5;max-height:3em;overflow:hidden}
+  .ed-row{display:flex;align-items:center;gap:10px;padding:14px 8px;border-radius:10px;
+    font-size:15px;cursor:pointer;color:var(--txt)}
+  .ed-row:hover,.ed-row:active{background:var(--panel2)}
+  .ed-row .ei{width:20px;text-align:center;color:var(--muted)}
+  .ed-row.danger{color:var(--c-health)}
+  .ed-row.danger .ei{color:var(--c-health)}
+  .ed-row.cancel{justify-content:center;color:var(--muted);font-size:14px;
+    border-top:1px solid var(--line);margin-top:4px;padding-top:14px}
+  .ed-tip{font-size:11px;color:var(--muted);text-align:center;padding:2px 0 6px}
+
+  /* ===== 存档页 ===== */
+  .arch-tools{display:flex;gap:9px;margin:12px 0 6px;flex-wrap:wrap}
+  .arch-tools input{flex:1 1 200px;min-width:0;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;color:var(--txt);font-size:14px;font-family:inherit}
+  .arch-tools input:focus{outline:none;border-color:var(--muted)}
+  .arch-tools select{flex:0 0 auto;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:9px 10px;color:var(--txt);font-size:13px;font-family:inherit}
+  /* 月份分隔：查询时最常用的一层索引，比逐条看日期快 */
+  .arch-mh{display:flex;align-items:baseline;justify-content:space-between;
+    margin:20px 0 6px;padding:0 2px;border-bottom:1px solid var(--line);padding-bottom:5px}
+  .arch-mh span{font-size:12px;font-weight:600;letter-spacing:.6px;color:var(--txt)}
+  .arch-mh em{font-size:11px;font-style:normal;color:var(--muted)}
+  .arch-mh:first-child{margin-top:6px}
+  /* 可改的条目：右侧留出 ⋯ 的位置，光标提示它能点 */
+  .item.editable .txt{padding-right:26px}
 </style>
 <!-- ====== 添加到主屏幕：图标与外观 ======
      这一块只出现在发布版（build_publish.py 注入），本地版不需要。
@@ -1252,8 +1313,8 @@
     </div>
 
     <div class="card" id="quadHome">
-      <h2>四象限 · 要事优先<span class="hsub" id="qCount"></span></h2>
-      <div class="quad-desc">按重要 × 紧急分四类。真正的杠杆在"重要不紧急"那一格——提前做，少救火。勾掉一件就从格子里挪走归档。</div>
+      <h2>四象限 · 要事优先<span class="hsub" id="qCount"></span><button class="foldbtn" id="qAdd">+ 加一件</button></h2>
+      <div class="quad-desc">按重要 × 紧急分四类。真正的杠杆在"重要不紧急"那一格——提前做，少救火。勾掉一件就从格子里挪走归档。<b>长按一条可以改</b>。</div>
       <div class="quad" id="quad"></div>
       <div id="qArch"></div>
     </div>
@@ -1307,12 +1368,12 @@
         <button class="foldbtn" style="margin-left:6px" onclick="window._goPanel&&window._goPanel('today');window.scrollTo({top:0,behavior:'smooth'})">去今天页 →</button></div>
     </div>
     <div class="card" style="margin-top:14px">
-      <h2>提醒 · 管理<span class="hsub" id="remCount"></span></h2>
+      <h2>提醒 · 管理<span class="hsub" id="remCount"></span><button class="foldbtn" id="remAdd">+ 加一条</button></h2>
       <div class="quad-desc">今天该做什么，内参和今日焦点已经替你挑出来了。这里只管建、改时刻、勾完成——不再重复展示一遍。</div>
       <div id="reminders"></div>
     </div>
     <div class="card" style="margin-top:14px">
-      <h2>便签墙<span class="hsub" id="noteCount"></span><button class="foldbtn" id="noteFold">展开 ▾</button></h2>
+      <h2>便签墙<span class="hsub" id="noteCount"></span><button class="foldbtn" id="noteAdd">+ 写一张</button><button class="foldbtn" id="noteFold">展开 ▾</button></h2>
       <div id="notes" class="notes-wall" style="display:none"></div>
     </div>
   </div>
@@ -1399,7 +1460,6 @@
       <div class="filter-pills" id="logPills" style="margin-bottom:14px">
         <span class="pill on" data-v="log">手记</span>
         <span class="pill" data-v="trace">演化流</span>
-        <span class="pill" data-v="all">全部痕迹</span>
       </div>
 
       <div id="viewLog">
@@ -1423,18 +1483,31 @@
         <div class="trace" id="traceList"></div>
       </div>
 
-      <div id="viewAll" style="display:none">
-        <div class="quad-desc">记录、感悟、目标进展、专家指导、便签、提醒——所有痕迹按日期汇成一条线。可筛选类型。</div>
-        <div class="filter-pills" id="tlPills" style="margin:10px 0 14px">
-          <span class="pill on" data-t="all">全部</span>
-          <span class="pill" data-t="entry">记录</span>
-          <span class="pill" data-t="advice">专家指导</span>
-          <span class="pill" data-t="note">便签</span>
-          <span class="pill" data-t="reminder">提醒</span>
-          <span class="pill" data-t="goal">目标</span>
-        </div>
-        <div id="timelineAll"></div>
+      <div id="viewAll" style="display:none"></div>
+    </div>
+  </div>
+
+  <!-- 存档：所有亲手写进去的东西都在这里，按月份和时间线排。
+       独立成一页而不是塞在"记录"的第三个胶囊里——它是查询入口，得一眼看见。 -->
+  <div class="page" id="p-archive">
+    <div class="card">
+      <h2>◫ 存档 · 全部随手记<span class="hsub" id="archCount"></span></h2>
+      <div class="quad-desc">记录、四象限、便签、提醒、目标、灵感、专家指导——你亲手写进去的每一样，都按时间沉在这条线上。<b>长按任意一条（或点右侧 ⋯）就能改内容、改日期、删除。</b></div>
+      <div class="arch-tools">
+        <input id="archSearch" type="search" placeholder="搜内容、标签、书名…" autocomplete="off">
+        <select id="archMonth"><option value="all">全部月份</option></select>
       </div>
+      <div class="filter-pills" id="tlPills" style="margin:2px 0 14px">
+        <span class="pill on" data-t="all">全部</span>
+        <span class="pill" data-t="entry">记录</span>
+        <span class="pill" data-t="quadrant">四象限</span>
+        <span class="pill" data-t="note">便签</span>
+        <span class="pill" data-t="reminder">提醒</span>
+        <span class="pill" data-t="goal">目标</span>
+        <span class="pill" data-t="idea">灵感</span>
+        <span class="pill" data-t="advice">指导</span>
+      </div>
+      <div id="timelineAll"></div>
     </div>
   </div>
 
@@ -1522,7 +1595,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213j";
+var VER="1213k";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -2430,6 +2503,12 @@ function refreshData(){
 }
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = (v,d=1)=> { const p=Math.pow(10,d); return String(Math.round(v*p)/p); };
+// 每条内容右上角那颗"改"按钮。必须在这里定义：下面十几个渲染函数都会在页面初始化时就跑，
+// 如果等"随手改"那一段再定义，先渲染的列表就都拿不到按钮（踩过一次）。
+window.__edDot=function(k,key,extra){
+  if(!key) return "";
+  return '<button class="ed-dot" data-k="'+esc(k)+'" data-key="'+esc(key)+'" title="修改这条"'+(extra||"")+'>⋯</button>';
+};
 
 if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.display="block";
 // 示例提示只在"整块都是示例"时出现。攒了真实条目就自动退场——常年在页头挂一句
@@ -2463,7 +2542,7 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   const NAV=[
     {e:"today",label:"今天",views:[["home","今日"],["brief","内参"]]},
     {e:"push", label:"推进",views:[["goals","目标"],["action","行动"],["ideas","灵感"]]},
-    {e:"look", label:"回看",views:[["log","记录"],["body","身体"],["overview","总览"]]},
+    {e:"look", label:"回看",views:[["log","记录"],["archive","存档"],["body","身体"],["overview","总览"]]},
     {e:"mind", label:"思考",views:[["net","知识网"],["advisor","专家"]]}
   ];
   const BY={}; NAV.forEach(n=>{ n.views.forEach(v=>{ BY[v[0]]=n.e; }); BY[n.e]=null; });
@@ -2573,7 +2652,12 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     window._logView=v;
   }
   pills.querySelectorAll(".pill").forEach(p=>{ p.onclick=()=>show(p.dataset.v); });
-  window._goLog=function(v){ if(window._goPanel) window._goPanel("log"); show(v||"log"); };
+  window._goLog=function(v){
+    // 原来"全部痕迹"是这一页的第三个视图，现在独立成「存档」页——那边有搜索和月份分组
+    if(v==="all"){ if(window._goPanel) window._goPanel("archive"); return; }
+    if(window._goPanel) window._goPanel("log");
+    show(v||"log");
+  };
   show("log");
 })();
 
@@ -4162,7 +4246,7 @@ window._renderGoals=renderGoals;
     // 格子里只留还没做的——做完的沉到底下归档
     qbox.innerHTML=cells.map(c=>{
       const items=QUADRANT.filter(q=>q.important===c.imp&&q.urgent===c.urg&&!qdone(q.id));
-      const inner=items.length?items.map(q=>`<div class="q-item q-in"><span class="qbox" data-q="${esc(q.id)}"></span><span class="qt">${esc(q.text)}${q.due?` <span style="color:var(--muted);font-size:10px">· ${esc(q.due.slice(5))}</span>`:""}</span></div>`).join(""):'<div class="q-empty">空</div>';
+      const inner=items.length?items.map(q=>`<div class="q-item q-in" data-k="quadrant" data-key="${esc(q.id)}"><span class="qbox" data-q="${esc(q.id)}"></span><span class="qt">${esc(q.text)}${q.due?` <span style="color:var(--muted);font-size:10px">· ${esc(q.due.slice(5))}</span>`:""}</span></div>`).join(""):'<div class="q-empty">空</div>';
       return `<div class="q-cell ${c.k}"><h3>${c.t}<small>${c.s}</small></h3>${inner}</div>`;
     }).join("");
 
@@ -4224,7 +4308,7 @@ window._renderGoals=renderGoals;
   // 便签墙：置顶优先
   const nbox=document.getElementById("notes");
   const notes=NOTES.slice().sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.created.localeCompare(a.created));
-  nbox.innerHTML=notes.length?notes.map(n=>`<div class="note ${esc(n.color||"yellow")}">${n.pinned?'<span class="pin">📌</span>':""}${esc(n.text)}<div class="ndate">${esc(n.created.slice(5))}<button class="n-up" data-up="${esc(n._uid||n.id)}" title="升格成灵感，开始两周倒计时">→ 灵感</button></div></div>`).join(""):'<div class="empty">还没有便签</div>';
+  nbox.innerHTML=notes.length?notes.map(n=>{const nk=esc(n._uid||n.id||"");return `<div class="note ${esc(n.color||"yellow")}" data-k="notes" data-key="${nk}">${window.__edDot?window.__edDot("notes",nk):""}${n.pinned?'<span class="pin">📌</span>':""}${esc(n.text)}<div class="ndate">${esc(n.created.slice(5))}<button class="n-up" data-up="${nk}" title="升格成灵感，开始两周倒计时">→ 灵感</button></div></div>`;}).join(""):'<div class="empty">还没有便签</div>';
   // 便签是"顺手记一句"，灵感是"这个问题我想不清楚"——一键把便签升格，接上两周倒计时
   nbox.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{
     const key=b.dataset.up;
@@ -4257,7 +4341,7 @@ window._renderGoals=renderGoals;
     if(!rdone(r.id)){if(r.due<today){cls="overdue";label="逾期 "+r.due.slice(5);}else if(r.due===today){cls="today";label="今天到期";}}
     const rep=r.repeat&&r.repeat!=="none"?`<span class="rem-repeat">${reps[r.repeat]||r.repeat}</span>`:"";
     const tm=r.time?`<span class="rem-repeat">⏱ ${esc(r.time)}</span>`:"";
-    return `<div class="rem-item ${rdone(r.id)?"done":""}"><span class="qbox" data-r="${esc(r.id)}">${rdone(r.id)?"✓":""}</span><div class="rem-body"><div class="rt">${esc(r.text)}</div><div class="rem-meta"><span class="rem-due ${cls}">${esc(label)}</span>${tm}${rep}</div></div></div>`;
+    return `<div class="rem-item ${rdone(r.id)?"done":""}" data-k="reminders" data-key="${esc(r.id)}">${window.__edDot?window.__edDot("reminders",esc(r.id)):""}<span class="qbox" data-r="${esc(r.id)}">${rdone(r.id)?"✓":""}</span><div class="rem-body"><div class="rt">${esc(r.text)}</div><div class="rem-meta"><span class="rem-due ${cls}">${esc(label)}</span>${tm}${rep}</div></div></div>`;
   }).join(""):'<div class="empty">还没有提醒</div>';
   const rc=document.getElementById("remCount");
   const updRemCount=()=>{ if(rc){const und=REMINDERS.filter(r=>!rdone(r.id)).length;rc.textContent=und?und+" 件未完成":"都完成了";} };
@@ -4321,8 +4405,9 @@ window._renderGoals=renderGoals;
     const lv= left<0?"over":left<=3?"soon":"ok";
     const lt= left<0?("超期 "+(-left)+" 天"):left===0?"今天到期":("剩 "+left+" 天");
     const isOpen=openId===x.id;
-    return `<article class="idea-card ${lv} ${isOpen?"open":""}" data-id="${esc(x.id)}">
+    return `<article class="idea-card ${lv} ${isOpen?"open":""}" data-id="${esc(x.id)}" data-k="ideas" data-key="${esc(x.id)}">
       <div class="ic-bar"><i style="width:${pct}%"></i></div>
+      ${window.__edDot?window.__edDot("ideas",esc(x.id)):""}
       <div class="ic-top">
         <span class="ic-stage s-${esc(x.stage)}">${STAGE[si]?STAGE[si].n:esc(x.stage)}</span>
         <span class="ic-days ${lv}">${lt}</span>
@@ -4551,41 +4636,111 @@ window._renderGoals=renderGoals;
   box.innerHTML=`<div class="heatmap">${cells}</div><div class="heat-legend"><span>少</span><i class="heat-cell"></i><i class="heat-cell l1"></i><i class="heat-cell l2"></i><i class="heat-cell l3"></i><i class="heat-cell l4"></i><span>多</span><span style="margin-left:auto">近 12 周</span></div>`;
 })();
 
-// 统一时间轴：记录/指导/便签/提醒/目标
+// ===== 存档：所有亲手写下的东西，按月份 + 时间排成一条线 =====
+// 这一页要回答的是"我以前写过什么、在哪一天、能不能改"，所以它是查询页，不是展示页：
+// 搜索、月份跳转、按类型筛、每条都能原地改。
 (function(){
   const box=document.getElementById("timelineAll");
   const pills=document.getElementById("tlPills");
+  const searchEl=document.getElementById("archSearch");
+  const monthEl=document.getElementById("archMonth");
+  const countEl=document.getElementById("archCount");
+  if(!box||!pills) return;
+  const keyOf=x=>x._uid||x.id||"";
   const items=[];
-  E.forEach(e=>items.push({date:e.date,t:"entry",color:CAT[e.category]?CAT[e.category].c:"var(--accent)",label:CAT[e.category]?CAT[e.category].name:"记录",text:e.text,kind:e.kind}));
-  ADVICE.forEach(a=>items.push({date:a.date,t:"advice",color:"var(--c-health)",label:a.horizon==="short"?"专家·短期":"专家·长期",text:a.text}));
-  NOTES.forEach(n=>items.push({date:n.created,t:"note",color:"var(--accent)",label:"便签",text:n.text}));
-  REMINDERS.forEach(r=>items.push({date:r.due,t:"reminder",color:"var(--c-diet)",label:r.done?"提醒·已完成":"提醒",text:r.text}));
-  GOALS.forEach(g=>items.push({date:g.created,t:"goal",color:"var(--c-study)",label:"立目标",text:g.title}));
-  // 几千条一起画会拖慢整页：先画最近的，往下点继续
-  const TA_PAGE=400;
-  let taShown=TA_PAGE, taType="all";
-  function render(type){
-    taType=type||taType;
-    const rows=items.filter(x=>taType==="all"||x.t===taType).sort((a,b)=>b.date.localeCompare(a.date));
-    if(!rows.length){box.innerHTML='<div class="empty">这个类型还没有事件</div>';return;}
+  E.forEach(e=>items.push({date:e.date||"",time:e.time||"",t:"entry",k:"entries",key:keyOf(e),
+    color:CAT[e.category]?CAT[e.category].c:"var(--accent)",
+    label:CAT[e.category]?CAT[e.category].name:"记录",text:e.text||"",sub:KIND[e.kind]||"",
+    hay:((e.text||"")+" "+(e.tags||[]).join(" ")+" "+((e.metrics&&e.metrics.book)||"")).toLowerCase()}));
+  (QUADRANT||[]).forEach(q=>items.push({date:q.due||q.created||"",t:"quadrant",k:"quadrant",key:q.id||"",
+    color:"var(--c-study)",label:"四象限",text:q.text||"",
+    sub:(q.important?"重要":"次要")+" · "+(q.urgent?"紧急":"不急"),hay:(q.text||"").toLowerCase()}));
+  (NOTES||[]).forEach(n=>items.push({date:n.created||"",t:"note",k:"notes",key:keyOf(n),
+    color:"var(--accent)",label:"便签",text:n.text||"",hay:(n.text||"").toLowerCase()}));
+  (REMINDERS||[]).forEach(r=>items.push({date:r.due||r.created||"",t:"reminder",k:"reminders",key:r.id||"",
+    color:"var(--c-diet)",label:r.done?"提醒 · 已完成":"提醒",text:r.text||"",
+    sub:r.time?("⏱ "+r.time):"",hay:(r.text||"").toLowerCase()}));
+  (GOALS||[]).forEach(g=>items.push({date:g.created||"",t:"goal",k:"goals",key:keyOf(g),
+    color:"var(--c-study)",label:"立目标",text:g.title||"",sub:g.metric||"",
+    hay:((g.title||"")+" "+(g.desc||"")).toLowerCase()}));
+  (IDEAS||[]).forEach(x=>items.push({date:x.created||"",t:"idea",k:"ideas",key:x.id||"",
+    color:"var(--c-mind)",label:"灵感",text:x.title||"",sub:x.seed?"":"" ,
+    hay:((x.title||"")+" "+(x.seed||"")).toLowerCase()}));
+  (ADVICE||[]).forEach(a=>items.push({date:a.date||"",t:"advice",k:"advice",key:a.id||"",
+    color:"var(--c-health)",label:a.horizon==="short"?"指导 · 短期":"指导 · 长期",
+    text:a.text||"",sub:a.basis?("依据 "+a.basis):"",hay:(a.text||"").toLowerCase()}));
+
+  // 月份下拉：从真实数据里来，有几个月就列几个月，最近的在前
+  const months=[...new Set(items.map(x=>String(x.date).slice(0,7)).filter(Boolean))].sort().reverse();
+  if(monthEl&&!monthEl.dataset.ready){
+    monthEl.innerHTML='<option value="all">全部月份</option>'
+      +months.map(m=>'<option value="'+m+'">'+m.replace("-"," 年 ")+' 月</option>').join("");
+    monthEl.dataset.ready="1";
+  }
+
+  const TA_PAGE=300;
+  // 筛选条件挂 window 上：改完一条会整页重绘，条件若存在这层局部变量里就会被打回"全部"，
+  // 等于每改一次都被踢回列表最顶上——查东西时最烦的就是这个。
+  const S=window.__archState||(window.__archState={type:"all",kw:"",month:"all",shown:TA_PAGE});
+  let taShown=S.shown||TA_PAGE, taType=S.type||"all", taKw=S.kw||"", taMonth=S.month||"all";
+  if(searchEl&&taKw) searchEl.value=taKw;
+  if(monthEl&&taMonth!=="all") monthEl.value=taMonth;
+  pills.querySelectorAll(".pill").forEach(p=>p.classList.toggle("on",p.dataset.t===taType));
+
+  function match(x){
+    if(taType!=="all"&&x.t!==taType) return false;
+    if(taMonth!=="all"&&String(x.date).slice(0,7)!==taMonth) return false;
+    if(taKw&&String(x.hay||x.text||"").indexOf(taKw)<0) return false;
+    return true;
+  }
+
+  function render(){
+    const rows=items.filter(match).sort((a,b)=>String(b.date+(b.time||"")).localeCompare(String(a.date+(a.time||""))));
+    if(countEl){
+      const all=items.length;
+      countEl.textContent = taKw||taMonth!=="all"||taType!=="all"
+        ? ("筛出 "+rows.length+" 条 / 全部 "+all)
+        : ("共 "+all+" 条");
+    }
+    if(!rows.length){
+      box.innerHTML='<div class="empty">'+(items.length?'没有匹配的内容，换个词或点「全部」':'还没有任何记录。回今天页写第一句，就会出现在这里')+'</div>';
+      return;
+    }
     const view=rows.slice(0,taShown);
-    let html="",last="";
+    let html="",lastM="";
     view.forEach(x=>{
-      if(x.date!==last){html+=`<div style="font-size:11px;color:var(--muted);letter-spacing:1px;margin:16px 0 8px;padding-left:2px">${esc(x.date)}</div>`;last=x.date;}
-      html+=`<div class="item"><div class="meta"><span class="chip" style="color:${x.color}">${esc(x.label)}</span></div><div class="txt">${esc(x.text)}</div></div>`;
+      const m=String(x.date).slice(0,7);
+      if(m&&m!==lastM){
+        const n=rows.filter(r=>String(r.date).slice(0,7)===m).length;
+        html+=`<div class="arch-mh"><span>${m?esc(m.replace("-"," 年 "))+" 月":'没写日期'}</span><em>${n} 条</em></div>`;
+        lastM=m;
+      }
+      const k=x.key||"";
+      const dot=(k&&window.__edDot)?window.__edDot(x.k,k):"";
+      html+=`<div class="item${k?" editable":""}"${k?` data-k="${esc(x.k)}" data-key="${esc(k)}"`:""}>${dot}
+        <div class="meta"><span class="chip" style="color:${x.color}">${esc(x.label)}</span>
+        <span>${esc(String(x.date).slice(5)||"—")}${x.time?" "+esc(x.time):""}</span>${x.sub?`<span>${esc(x.sub)}</span>`:""}</div>
+        <div class="txt">${esc(x.text)}</div></div>`;
     });
     if(rows.length>view.length){
       html+=`<button class="tl-more" id="taMore">还有 ${rows.length-view.length} 条，继续往前翻 ▾</button>`
           + `<div class="tl-count">已显示 ${view.length} / ${rows.length} 条</div>`;
+    }else if(rows.length>TA_PAGE){
+      html+=`<div class="tl-count">已到底 · 共 ${rows.length} 条</div>`;
     }
     box.innerHTML=html;
   }
+
+  function syncState(){ S.type=taType; S.kw=taKw; S.month=taMonth; S.shown=taShown; }
+
   pills.querySelectorAll(".pill").forEach(p=>p.onclick=()=>{
     pills.querySelectorAll(".pill").forEach(x=>x.classList.remove("on"));p.classList.add("on");
-    taShown=TA_PAGE; render(p.dataset.t);
+    taShown=TA_PAGE; taType=p.dataset.t; syncState(); render();
   });
-  box.addEventListener("click",e=>{ if(e.target&&e.target.id==="taMore"){ taShown+=TA_PAGE; render(taType); } });
-  render("all");
+  if(searchEl) searchEl.addEventListener("input",()=>{ taKw=searchEl.value.trim().toLowerCase(); taShown=TA_PAGE; syncState(); render(); });
+  if(monthEl) monthEl.addEventListener("change",()=>{ taMonth=monthEl.value; taShown=TA_PAGE; syncState(); render(); });
+  box.addEventListener("click",e=>{ if(e.target&&e.target.id==="taMore"){ taShown+=TA_PAGE; syncState(); render(); } });
+  render();
 })();
 
 // 统计卡
@@ -4920,7 +5075,8 @@ window._renderGoals=renderGoals;
       const goalTag=goal?`<span class="goal-ref">→ ${esc(goal.title)}</span>`:"";
       const linkTag=srcs.length?`<span class="goal-ref" title="由更早的记录生长出来">↳ ${srcs.length} 条来源</span>`:"";
       const conTag=(e.concepts||[]).length?`<span class="con-ref" title="关联知识点">◈ ${(e.concepts||[]).map(cid=>esc(conceptName(cid))).join(" · ")}</span>`:"";
-      return `<div class="item"><div class="meta"><span>${esc(e.date)}${e.time?" "+esc(e.time):""}</span>
+      const ek=esc(e._uid||e.id||"");
+      return `<div class="item" data-k="entries" data-key="${ek}">${window.__edDot?window.__edDot("entries",ek):""}<div class="meta"><span>${esc(e.date)}${e.time?" "+esc(e.time):""}</span>
         <span class="chip" style="color:${c.c}">${esc(c.name)}</span>
         ${kindTag}${goalTag}${linkTag}${conTag}
         <span class="src ${source}">${esc(SRC[source]||source)}</span>${tags}</div>
@@ -5311,6 +5467,16 @@ window._renderGoals=renderGoals;
 
   // 其他页面也能直接调：目标页的「＋ 立一个目标」、卡片上的编辑/删除
   window._openEditForm=(k,key)=>{ if(TYPES[k]) cur=k; render(); openForm(key); };
+  // 就地编辑面板（长按/点 ⋯ 走这里）：不跳页，直接在当前页上把这条改掉
+  window.__openEditor=function(k,key){
+    if(!TYPES[k]) return;
+    cur=k; openForm(key,k);
+  };
+  // 就地新增：哪一页需要就在哪一页开表单，不用绕去"数据管理"
+  window.__openNew=function(k){
+    if(!TYPES[k]) return;
+    cur=k; openForm(null,k);
+  };
   window._deleteItem=(k,key)=>{ if(TYPES[k]) cur=k; render(); doDelete(key); };
 
   // 带 #页面名 打开时直接落到那页（改动后重载会回到原来那一页，并补一句“已保存”）
@@ -5326,6 +5492,158 @@ window._renderGoals=renderGoals;
   })();
 
   render();
+})();
+
+// ===== 随手改：凡是自己填进去的东西，都能原地改掉 =====
+// 为什么单独做一层而不是给每张卡片绑事件：
+// 页面上有十来处列表，各自重绘，逐个绑事件必然漏、且重绘后失效。
+// 这里只在 document 上挂一次，靠 data-k / data-key 认领——任何新列表只要写上这两个属性，
+// 长按就自动可改，不用再管事件。
+(function(){
+  var HOLD=520;                 // 长按判定：520ms，比系统菜单短一点，但要长于误触
+  var timer=null, tgt=null, sx=0, sy=0, moved=false, fired=false;
+  var LABEL={entries:"记录",goals:"目标",notes:"便签",reminders:"提醒",
+             quadrant:"四象限",ideas:"灵感",concepts:"知识点",advice:"专家指导"};
+
+  function ovOf(k){
+    var all={}; try{ all=JSON.parse(localStorage.getItem("life-edits-v1")||"{}")||{}; }catch(e){}
+    return all[k]||{};
+  }
+  // 从"文件底稿 + 本地改动"还原出一条的最新内容：拿到的永远是要改的那一条本身
+  function findItem(k,key){
+    if(!k||!key) return null;
+    var ov=ovOf(k);
+    var base=((window.__LIFE_BASE||{})[k])||[];
+    var all=(ov.added||[]).concat(base);
+    for(var i=0;i<all.length;i++){
+      var x=all[i]; if(!x) continue;
+      if((x._uid||x.id)===key){
+        var ed=(ov.edited||{})[key];
+        return ed?Object.assign({},x,ed):x;
+      }
+    }
+    return null;
+  }
+
+  function closeSheet(){
+    var m=document.querySelector(".ed-mask");
+    if(m) m.remove();
+  }
+
+  // 一张从底部升起的纸，代替跳去「数据管理」再翻找
+  function openSheet(k,key){
+    closeSheet();
+    var it=findItem(k,key);
+    if(!it){ window._toast&&window._toast("这条找不到了，可能刚被删掉"); return; }
+    var pv=String(it.text||it.title||it.name||"").replace(/\s+/g," ").slice(0,90);
+    var mask=document.createElement("div"); mask.className="ed-mask";
+    mask.innerHTML='<div class="ed-sheet">'
+      +'<div class="ed-grab"></div>'
+      +'<div class="ed-hd"><span class="ed-tag">'+(LABEL[k]||k)+'</span><span class="ed-pv">'+esc(pv)+'</span></div>'
+      +'<div class="ed-row" data-a="edit"><span class="ei">✎</span>修改内容 / 日期</div>'
+      +(k==="entries"?'<div class="ed-row" data-a="today"><span class="ei">◷</span>改到今天</div>':"")
+      +'<div class="ed-row danger" data-a="del"><span class="ei">✕</span>删除这条</div>'
+      +'<div class="ed-row cancel" data-a="cancel">取消</div>'
+      +'<div class="ed-tip">长按任意一条都能打开这里</div>'
+      +'</div>';
+    document.body.appendChild(mask);
+    mask.addEventListener("click",function(ev){
+      var row=ev.target.closest("[data-a]");
+      if(!row){ if(ev.target===mask) closeSheet(); return; }
+      var a=row.getAttribute("data-a");
+      if(a==="cancel"){ closeSheet(); return; }
+      if(a==="edit"){
+        closeSheet();
+        if(window.__openEditor) window.__openEditor(k,key);
+        else window._openEditForm&&window._openEditForm(k,key);
+        return;
+      }
+      if(a==="today"){
+        closeSheet();
+        try{ window._patchItem&&window._patchItem("entries",key,{date:locDay()});
+          window.__rerender&&window.__rerender(window._curPage,"✓ 已改到今天"); }catch(e){}
+        return;
+      }
+      if(a==="del"){
+        closeSheet();
+        var t=String(it.text||it.title||it.name||"").slice(0,60);
+        if(!confirm("删除这一条？\n\n"+t+"\n\n删掉后本地就没它了，云端下次同步也会跟着删。")) return;
+        try{
+          window._deleteItem&&window._deleteItem(k,key);
+          window.__rerender&&window.__rerender(window._curPage,"已删除");
+        }catch(e){}
+      }
+    });
+  }
+  window.__editSheet=openSheet;
+
+  function owner(el){
+    var n=el&&el.closest?el.closest("[data-k][data-key]"):null;
+    return n&&n.getAttribute("data-key")?n:null;
+  }
+  function clearHold(){
+    if(timer){ clearTimeout(timer); timer=null; }
+    if(tgt){ tgt.classList.remove("holding"); tgt=null; }
+  }
+
+  document.addEventListener("pointerdown",function(ev){
+    if(ev.button&&ev.button!==0) return;
+    var n=owner(ev.target);
+    if(!n) return;
+    // ⋯ 按钮是显式入口，按下就直接打开，不用等长按
+    if(ev.target.closest(".ed-dot")) return;
+    clearHold(); moved=false; fired=false;
+    tgt=n; sx=ev.clientX; sy=ev.clientY;
+    timer=setTimeout(function(){
+      timer=null; fired=true; tgt&&tgt.classList.add("holding");
+      var k=n.getAttribute("data-k"), key=n.getAttribute("data-key");
+      try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
+      openSheet(k,key);
+      setTimeout(function(){ n.classList.remove("holding"); },260);
+    },HOLD);
+  },{passive:true});
+
+  document.addEventListener("pointermove",function(ev){
+    if(!timer) return;
+    if(Math.abs(ev.clientX-sx)>10||Math.abs(ev.clientY-sy)>10){ clearHold(); }
+  },{passive:true});
+
+  document.addEventListener("pointerup",clearHold,{passive:true});
+  document.addEventListener("pointercancel",clearHold,{passive:true});
+  // 长按触发后，松开时浏览器还会补一个 click（可能点到里面的复选框或链接）——吞掉它
+  document.addEventListener("click",function(ev){
+    if(fired){ fired=false; ev.stopPropagation(); ev.preventDefault(); }
+  },true);
+
+  // 显式入口：⋯ 按钮
+  document.addEventListener("click",function(ev){
+    var b=ev.target.closest&&ev.target.closest(".ed-dot");
+    if(!b) return;
+    ev.stopPropagation(); ev.preventDefault();
+    openSheet(b.getAttribute("data-k"),b.getAttribute("data-key"));
+  },true);
+
+  // 桌面：双击也能改（鼠标操作不习惯长按）
+  document.addEventListener("dblclick",function(ev){
+    var n=owner(ev.target);
+    if(!n) return;
+    ev.preventDefault();
+    openSheet(n.getAttribute("data-k"),n.getAttribute("data-key"));
+  });
+
+  // 页面上直接"加一条"：四象限、提醒、便签都在这儿加，不用绕去数据管理
+  [["qAdd","quadrant"],["remAdd","reminders"],["noteAdd","notes"]].forEach(function(p){
+    var b=document.getElementById(p[0]);
+    if(!b||b.__bound) return;
+    b.__bound=1;
+    b.onclick=function(){
+      if(p[1]==="notes"){ try{ localStorage.setItem("life-notes-open","1"); }catch(e){} }
+      if(window.__openNew) window.__openNew(p[1]);
+    };
+  });
+
+  // 给其他模块用的：生成一个标准的"修改"小按钮
+  // （函数本体已提前到文件上部定义，这里只保留说明，避免重复覆盖成 undefined）
 })();
 
 // ===== 加密同步 =====
