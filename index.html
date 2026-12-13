@@ -1103,17 +1103,23 @@
     /* 左右内边距对齐正文的 980px 容器，宽屏上不会被拉成一条横跨全屏的长条 */
     padding:3px max(8px,calc((100vw - 980px)/2)) calc(3px + env(safe-area-inset-bottom))
               max(8px,calc((100vw - 980px)/2))}
-  /* 五个入口挤在手机上：字小一点、上下留白收一点，别把「我的」挤成省略号 */
-  @media(max-width:400px){
-    .tabs#navBar .tab{font-size:11px;letter-spacing:0;padding:9px 0 7px}
-  }
   /* 回弹不再带动固定元素：手机上把页面往上拽过头，导航条会被一起拖出屏幕 */
   html,body{overscroll-behavior-y:contain}
-  /* 五个入口等宽、字距收紧：五栏时 12px + 0.4 字距在窄屏上会挤到一起 */
-  .tabs#navBar .tab{flex:1;min-width:0;text-align:center;margin:0;padding:9px 0 7px;
-    font-size:11.5px;letter-spacing:0;line-height:1.25;white-space:nowrap;
-    border-bottom:0;border-top:2px solid transparent;border-radius:0}
-  .tabs#navBar .tab.on{border-top-color:var(--ink);border-bottom:0;font-weight:600}
+  /* 五栏排布：
+     之前把字号压到 11.5px、留白也收紧，结果是"字更小、更贴边"，越改越局促——
+     拥挤感其实来自"五段字并排、每段都一样重"，不是来自字大。
+     所以：字放大一点（12.5px，两个汉字 25px，一栏 74px 仍有富余），上下留白加回来，
+     未选中压成灰、选中用加粗 + 一小段横线，眼睛只落在一个地方，整条就松了。 */
+  .tabs#navBar .tab{flex:1 1 0;min-width:0;text-align:center;margin:0;
+    padding:9px 0 11px;font-size:12.5px;letter-spacing:.5px;line-height:1.2;
+    white-space:nowrap;border:0;border-radius:0;
+    color:var(--muted);font-weight:400;position:relative;
+    -webkit-tap-highlight-color:transparent;transition:color .18s}
+  .tabs#navBar .tab.on{color:var(--ink);font-weight:600;border:0}
+  /* 一小段横线代替贴边的 2px 通栏线：通栏会让五个词看起来连成一把刻度 */
+  .tabs#navBar .tab.on::after{
+    content:"";position:absolute;left:50%;bottom:5px;width:14px;height:2px;
+    margin-left:-7px;border-radius:2px;background:currentColor;opacity:.85}
   .tabs#navBar .nav-end{flex:0 0 auto;margin-left:0;align-self:center;padding-bottom:0}
   /* ⋯ 菜单向上弹：导航条在屏幕底了，往下弹就出屏 */
   .tabs#navBar .more-menu{top:auto;bottom:calc(100% + 12px);width:min(300px,84vw)}
@@ -1121,6 +1127,23 @@
   body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   /* 提示条原本离底 26px，正好压在导航条上——抬到导航条之上 */
   .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+
+  /* ===== App 壳：把滚动搬进 .wrap，导航条压根不在滚动流里 =====
+     手机上真正让导航条"跟着跑"的不是 CSS 算错，而是橡皮筋回弹：华为/鸿蒙浏览器对
+     overscroll-behavior 支持不全，手指把页面拽过头时整个视口（含 position:fixed 的东西）
+     一起位移，松手再弹回来——看着就是"滑一下它跟着走一段"。
+     换成"页面本身不滚、只在 .wrap 里滚"后，导航条是 flex 里的兄弟节点，不在滚动容器内，
+     物理上不可能被带着走。这个思路不依赖任何浏览器对 fixed 的实现细节。
+     全部挂在 html.sg-app-shell 下：脚本没跑成时就退回原来的 fixed，不会白屏。 */
+  html.sg-app-shell,html.sg-app-shell body{height:100%;overflow:hidden}
+  html.sg-app-shell body{display:flex;flex-direction:column;padding-bottom:0;
+    overscroll-behavior:none;-webkit-overflow-scrolling:auto}
+  html.sg-app-shell .wrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+    -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  html.sg-app-shell .tabs#navBar{position:relative;left:auto;right:auto;top:auto;bottom:auto;
+    transform:none;-webkit-transform:none;will-change:auto;flex:0 0 auto}
+  html.sg-app-shell .toast{bottom:calc(70px + env(safe-area-inset-bottom))}
 
   /* ===== 我的：所有"设置/数据/上传"都收在这一页 =====
      以前这些散在「⋯」抽屉和一个藏起来的系统页里，找一次得先知道它藏在哪。
@@ -1662,6 +1685,31 @@
   <button class="tab" data-e="me">我的</button>
 </div>
 
+</div>
+
+<script>
+/* ===== 把滚动搬进 .wrap（样式里的 .sg-app-shell）=====
+   页面里到处在用 window.scrollTo / window.scrollY，这里就地改写指向内部容器，
+   上层代码一行都不用改。改不动（老浏览器）就静默退回原来的 fixed 方案。 */
+(function(){
+  var W=document.querySelector(".wrap");
+  if(!W) return;
+  var d=document.documentElement;
+  if(d.classList.contains("sg-app-shell")) return;
+  d.classList.add("sg-app-shell");
+  try{
+    window.scrollTo=function(a,b){
+      if(a&&typeof a==="object"){ W.scrollTo(a); } else { W.scrollTop=(b||0); }
+    };
+    window.scrollBy=function(a,b){
+      W.scrollTop=W.scrollTop+((a&&typeof a==="object")?(a.top||0):(b||0));
+    };
+    Object.defineProperty(window,"scrollY",{configurable:true,get:function(){return W.scrollTop;}});
+    Object.defineProperty(window,"pageYOffset",{configurable:true,get:function(){return W.scrollTop;}});
+  }catch(e){}
+})();
+</script>
+
 <!-- ====== 发布版外壳 · 口令门禁与屏角同步（由 build_publish.py 注入，勿手改 _shell 以外的东西） ======
      这一层只做四件事：
        1) 没解锁就不启动面板（连骨架都不显示）；
@@ -1677,7 +1725,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1215b";
+var VER="1216";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2029,7 +2077,11 @@ function checkVer(){
     fetch("ver.json?t="+Date.now(),{cache:"no-store"}).then(function(r){
       return r.ok?r.json():null;
     }).then(function(o){
-      if(!o||!o.v||o.v===VER) return;
+      if(!o||!o.v||o.v===VER){
+        // 已经追上了：把"试过几次"清掉，下次发版重新计数（否则两次之后永远不再动）
+        try{ sessionStorage.removeItem("sg-vtry"); }catch(e){}
+        return;
+      }
       if(PUSHING||busyTyping()) return;
       if(verTried(o.v)) return;     // 同一个目标版本最多试两次，CDN 没跟上时别来回刷
       var qs=location.search.replace(/([?&])v=[^&]*/,"$1v="+o.v);
@@ -2048,7 +2100,11 @@ function verTried(v){
     return false;
   }catch(e){ return false; }
 }
-setInterval(checkVer,600000);
+setInterval(checkVer,90000);
+// 刚打开的前两分钟是"最可能刚发完版"的窗口：开页 6 秒、40 秒各探一次，
+// 拿到新版就直接换，不用等人干等 90 秒那一趟。
+setTimeout(checkVer,6000);
+setTimeout(checkVer,40000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(checkVer,1200); });
 
 /* 免密入口：凭证可以跟在 #k= 后面（base64url）。
