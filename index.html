@@ -109,6 +109,20 @@
     .glance4 .g:nth-child(odd){border-left:none;padding-left:0}
     .glance4 .g:nth-child(3),.glance4 .g:nth-child(4){border-top:1px solid var(--line);padding-top:11px}
   }
+  /* 今日条：紧贴输入框下方的一条"累积证据"。
+     打开面板的头一秒，决定今天还会不会开第二次。所以这里只写已经发生的好事
+     （记了几条、连了几天），不写"你还欠什么"——欠账式提示会让人本能地回避打开。 */
+  .tstrip{display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+    padding:0 2px 9px;font-size:11.5px;color:var(--muted);letter-spacing:.2px;min-height:20px}
+  .tstrip b{font-family:var(--num);font-size:13.5px;font-weight:600;color:var(--txt);letter-spacing:0}
+  .tstrip .ts-badge{background:color-mix(in srgb,var(--c-exercise) 15%,transparent);
+    color:var(--c-exercise);border-radius:20px;padding:1px 8px;font-size:10.5px;font-weight:600;letter-spacing:0}
+  .tstrip .ts-quiet{color:var(--muted)}
+  /* 回执弹入：记录这个动作要在 0.3 秒内被"接住"，否则它永远只是个事务 */
+  @keyframes qnpop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .qnr.pop{animation:qnpop .3s cubic-bezier(.2,.9,.3,1)}
+  .qnr-streak{background:color-mix(in srgb,var(--c-exercise) 15%,transparent);color:var(--c-exercise);
+    border-radius:20px;padding:1px 8px;font-size:10.5px;font-weight:600;letter-spacing:.2px}
   .glance .g{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 8px;text-align:center}
   .glance .g .v{font-size:21px;font-weight:700;line-height:1.2}
   .glance .g .k{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap}
@@ -1198,6 +1212,7 @@
   <div class="subtabs" id="subBar"></div>
 
   <div class="page on" id="p-home">
+    <div class="tstrip" id="todayStrip"></div>
     <div class="g4card" id="g4card">
       <div class="g4h"><span>近 7 天</span><button id="g4more">回看全部 →</button></div>
       <div class="glance4" id="glance4"></div>
@@ -1474,7 +1489,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213g";
+var VER="1213h";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -2097,6 +2112,8 @@ window.__SHELL={start:start, seal:seal, unseal:unseal, hash:H, normRepo:normRepo
    数据一改就整页重建：停在当前这一页、不动滚动位置、不弹窗、不刷新浏览器。
    好处是任何页面（目标卡/图表/时间轴/知识网）都会同时拿到最新数据，不用逐页打补丁。 */
 window._toast=function(msg){
+  // 同时只留一条。连着记几条时，旧提示还挂在屏幕上会堆成一片小纸条。
+  try{ document.querySelectorAll(".toast").forEach(function(o){ o.remove(); }); }catch(e){}
   var t=document.createElement("div"); t.className="toast"; t.textContent=msg;
   document.body.appendChild(t);
   setTimeout(function(){ t.style.opacity="0"; t.style.transition="opacity .3s"; },2200);
@@ -2661,21 +2678,21 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   const cands=[];
   // 1) 逾期提醒
   const overdue=REMINDERS.filter(r=>!r.done&&r.due&&r.due<today);
-  if(overdue.length) cands.push({lv:"urgent",ico:"⏰",title:`${overdue.length} 件事逾期了`,
-    desc:"「"+overdue.map(r=>r.text).join("」「")+"」已经过了日子，先处理掉，或改个新日期。",action:"去行动页看提醒",p:"action"});
+  if(overdue.length) cands.push({lv:"urgent",ico:"⏰",title:`有 ${overdue.length} 件过了日子`,
+    desc:"「"+overdue.map(r=>r.text).join("」「")+"」不急着自责。挑一件：要么现在做掉，要么改个日期，心里就轻了。",action:"去行动页看提醒",p:"action"});
   // 2) 今天到期的提醒
   const todayDue=REMINDERS.filter(r=>!r.done&&r.due===today);
   if(todayDue.length) cands.push({lv:"warn",ico:"📌",title:`今天要记着：${todayDue.map(r=>r.text).join("、")}`,
-    desc:"就今天，别拖到明天。做完在行动页勾掉。",action:"去行动页",p:"action"});
+    desc:"做掉它，勾一下——今天就算有过交代。",action:"去行动页",p:"action"});
   // 3) 重要且紧急象限
   const q1=QUADRANT.filter(q=>q.important&&q.urgent&&q.status==="todo");
-  if(q1.length) cands.push({lv:"urgent",ico:"🔥",title:`要事先救火：${q1[0].text}`,
-    desc:q1.length>1?`还有 ${q1.length-1} 件同样重要又紧急，别让它们过夜。`:"重要又紧急，现在就动手，做完就少一件。",action:"打开四象限",p:"today"});
+  if(q1.length) cands.push({lv:"urgent",ico:"🔥",title:`手边这件要紧：${q1[0].text}`,
+    desc:q1.length>1?`还有 ${q1.length-1} 件同样要紧，一件一件来，不用今天全清。`:"先动五分钟，开了头就不难。做完勾掉，格子会空一格。",action:"打开四象限",p:"today"});
   // 4) 灵感超期：两周的硬线过了，它就从"想法"变成"欠账"
   const inBoxI=IDEAS.filter(x=>["inbox","cut","mine","out"].indexOf(x.stage)>=0);
   const overI=inBoxI.filter(x=>x.due&&x.due<today);
-  if(overI.length) cands.push({lv:"warn",ico:"✦",title:`「${overI[0].title}」灵感超期了`,
-    desc:"两周期限已过。答一句门禁四问：答得上来就往前推，答不上来就删——留着不动最耗神。",action:"去灵感页出盒",p:"ideas"});
+  if(overI.length) cands.push({lv:"warn",ico:"✦",title:`「${overI[0].title}」该定一下了`,
+    desc:"两周到了。推得动就往前一步，推不动就放手——放下也是一种完成，留着不动最耗神。",action:"去灵感页出盒",p:"ideas"});
   // 5) 最近的身体不适
   const lastHealth=E.filter(e=>e.category==="health").sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(lastHealth&&lastHealth.date===today) cands.push({lv:"warn",ico:"🩺",title:`身体提醒：${lastHealth.metrics.part||"身体"}${lastHealth.metrics.symptom?""+lastHealth.metrics.symptom:""}`,
@@ -2683,8 +2700,8 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   // 6) 今日饮水不足
   const todayWater=E.filter(e=>e.category==="diet"&&e.date===today&&e.metrics&&e.metrics.water!=null);
   if(todayWater.length){const w=todayWater.reduce((s,e)=>s+e.metrics.water,0);
-    if(w<2000) cands.push({lv:"warn",ico:"💧",title:`今天水只喝了 ${w}ml`,
-      desc:`离 2000ml 还差 ${2000-w}ml。起身接杯水，比什么都简单。`,action:"看饮水图",p:"body"});}
+    if(w<2000) cands.push({lv:"warn",ico:"💧",title:`今天喝了 ${w}ml`,
+      desc:`再一杯就到 2000 了。起身接一杯，比什么都简单。`,action:"看饮水图",p:"body"});}
   // 7) 连续记录里程碑
   const dates=[...new Set(E.map(e=>e.date))].sort();
   let streak=0,cursor=new Date(today+"T00:00:00");
@@ -2694,7 +2711,7 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   if(!dset.has(locDay(cursor))) cursor.setDate(cursor.getDate()-1);
   for(;;){const k=locDay(cursor);if(dset.has(k)){streak++;cursor.setDate(cursor.getDate()-1);}else break;}
   if(streak>=3) cands.push({lv:"calm",ico:"✊",title:`已经连续记录 ${streak} 天`,
-    desc:"这个势头比哪一天记得全都值钱。保持住，别在今天断。",action:"看看热力图",p:"overview"});
+    desc:"这个势头比哪一天记得全都值钱。断了也不算前功尽弃，接着记就是。",action:"看看热力图",p:"overview"});
   // 兜底
   if(!cands.length) cands.push({lv:"calm",ico:"🌱",title:"今天没有要救的火",
     desc:"没有逾期、没有不适、水也喝够了——这种平淡的好日子，也正是攒出来的。",action:"翻翻记录",p:"log"});
@@ -2766,6 +2783,31 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   g.push({v:readWeek||"—",k:"本周阅读",u:"分钟"});
   g.push({v:streak||0,k:"连续记录",u:"天"});
   document.getElementById("glance").innerHTML=g.map(x=>`<div class="g"><div class="v">${esc(String(x.v))}</div><div class="k">${esc(x.k)} · ${esc(x.u)}</div></div>`).join("");
+})();
+
+// 今日条：一进来先说"你已经做了什么"。
+// 行为上最要紧的不是提醒，是让人有个"我已经在推进"的自我印象——
+// 有这个印象才愿意再记一条。空着的时候也不催，只说"说一句就开了头"。
+(function(){
+  const el=document.getElementById("todayStrip"); if(!el) return;
+  const today=locDay();
+  const n=E.filter(e=>e.date===today).length;
+  // 连续天数：从今天往前数；今天还没记就从昨天起算，当天没开面板不算断
+  const dset=new Set(E.map(e=>e.date));
+  let streak=0, cur=new Date(today+"T00:00:00");
+  if(!dset.has(today)) cur.setDate(cur.getDate()-1);
+  for(;;){ const k=locDay(cur); if(dset.has(k)){ streak++; cur.setDate(cur.getDate()-1); } else break; }
+  let h="";
+  if(!n){
+    h='<span class="ts-quiet">今天还空着 · 说一句就开了头</span>';
+  }else{
+    h='今天已记 <b>'+n+'</b> 条';
+    if(n===1) h+='<span class="ts-quiet">· 开了个头</span>';
+    else if(n>=8) h+='<span class="ts-quiet">· 今天很能记</span>';
+    else if(n>=4) h+='<span class="ts-quiet">· 节奏在</span>';
+  }
+  if(streak>=2) h+='<span class="ts-badge">连续 '+streak+' 天</span>';
+  el.innerHTML=h;
 })();
 
 // 洞察卡：用数据说一句话
@@ -3424,10 +3466,15 @@ window._renderGoals=renderGoals;
       },left);
     }
     const one=r.items.length===1?r.items[0]:null;
+    // "今天第几条"是记完之后最有价值的一点信息：它把一次孤立的动作接进了一条线上。
+    const todayN=E.filter(e=>e.date===locDay()).length;
+    const streakChip=todayN>1?'<span class="qnr-streak">今天第 '+todayN+' 条</span>':"";
+    // 只有刚记完那一次弹入，之后的普通重绘不再抖一下
+    const cls=(r.pop===false)?"":" pop"; r.pop=false;
     let h="";
     if(one){
       const cat=CAT[one.category]||CAT.life;
-      h+='<div class="qnr"><span class="qnr-ok">✓</span><b style="color:'+cat.c+'">'+esc(cat.name)+'</b>'
+      h+='<div class="qnr'+cls+'"><span class="qnr-ok">✓</span>'+streakChip+'<b style="color:'+cat.c+'">'+esc(cat.name)+'</b>'
         +'<span style="color:var(--muted)">'+(KIND[one.kind]||"")+'</span>'
         +'<span class="qnr-why">'+esc(one.why||"")+'</span>'
         +(one.goal?'<span class="qnr-why" style="color:var(--c-sleep)">→ 「'+esc(one.goal)+'」</span>':"")
@@ -3440,7 +3487,7 @@ window._renderGoals=renderGoals;
       const cnt={};
       r.items.forEach(i=>{ cnt[i.category]=(cnt[i.category]||0)+1; });
       const txt=Object.keys(cnt).map(k=>((CAT[k]||CAT.life).name)+" "+cnt[k]).join(" · ");
-      h+='<div class="qnr"><span class="qnr-ok">✓</span><b>已记下 '+r.items.length+' 条</b><span class="qnr-why">'+esc(txt)+'</span>'
+      h+='<div class="qnr'+cls+'"><span class="qnr-ok">✓</span>'+streakChip+'<b>已记下 '+r.items.length+' 条</b><span class="qnr-why">'+esc(txt)+'</span>'
         +'<span class="qnr-grow"></span><button class="qnr-b" data-act="undo">全部撤销</button></div>';
     }
     h+='<div id="qnFix" class="qn-fix" style="display:none"></div>';
@@ -3516,7 +3563,14 @@ window._renderGoals=renderGoals;
       goal:p.goal?p.goal.title:"",why:p.why,todo:p.todo}))};
     window.__QN_FIX=false;
     window.__QN_FOCUS=true;
-    window.__rerender(window._curPage||"home",label||(list.length>1?("✓ 已记下 "+list.length+" 条"):"✓ 已记下"));
+    // 今天第一条给一句"开张"的回声，比冷冰冰的"已记下"更像有人在回应你。
+    // E 要等重绘之后才带上新条目，所以这里用"旧计数 + 本次条数"。
+    const todayN=E.filter(e=>e.date===todayStr()).length+list.length;
+    const autoLabel=label||(
+      todayN===1?"✓ 今天的开头，记下了":
+      list.length>1?("✓ 记下 "+list.length+" 条"):
+      "✓ 记下了");
+    window.__rerender(window._curPage||"home",autoLabel);
   }
 
   // ---------- 绑定 ----------
@@ -3655,13 +3709,13 @@ window._renderGoals=renderGoals;
       const tdue=open.filter(r=>r.due===today);
       const soon=open.filter(r=>r.due&&r.due>today&&dDiff(today,r.due)<=3);
       if(over.length) add({s:96,tag:"该收口",color:"var(--c-health)",page:"action",go:"去处理",
-        title:over.length+" 件事已经逾期",
-        desc:"「"+over.slice(0,3).map(r=>r.text).join("」「")+"」"+(over.length>3?"等":"")+"过了日子。今天先清一件，比全想一遍有用。"});
+        title:over.length+" 件过了日子",
+        desc:"「"+over.slice(0,3).map(r=>r.text).join("」「")+"」"+(over.length>3?"等":"")+"不用一次清完。挑最容易的一件做掉，剩下的改个日期，心里就松一格。"});
       if(tdue.length){
         const timed=tdue.filter(r=>r.time).sort((a,b)=>a.time.localeCompare(b.time));
         add({s:88,tag:"今天到期",color:"var(--c-exercise)",page:"action",go:"看看提醒",
           title:tdue.slice(0,2).map(r=>r.text).join("、")+(tdue.length>2?"等 "+tdue.length+" 件":""),
-          desc:timed.length?("最早定在 "+timed[0].time+"，到点我会在屏幕上提你。"):"就今天，别留到明天。做完在行动页勾掉。"});
+          desc:timed.length?("最早定在 "+timed[0].time+"，到点我会在屏幕上提你。"):"做掉、勾一下，今天就算有交代。"});
       }
       if(soon.length) add({s:52,tag:"这几天",color:"var(--c-diet)",page:"action",go:"看看提醒",
         title:soon.length+" 件事三天内到期",
@@ -3776,7 +3830,7 @@ window._renderGoals=renderGoals;
     if(t.tag==="心境") return "情绪不用立刻变好，先让它被看见。";
     if(/^目标/.test(t.tag)) return "别想整座山，今天只走一步。";
     if(t.tag==="杠杆") return "把半小时给那件不紧急但重要的事，它会在三个月后回报你。";
-    if(t.tag==="灵感该出盒了"||t.tag==="灵感到期") return "那条想法别烂在盒子里——要么推一步，要么删掉，留着最耗神。";
+    if(t.tag==="灵感该出盒了"||t.tag==="灵感到期") return "推得动就往前一步，推不动就放手——两种都算处理完，只有一直搁着才耗神。";
     if(t.tag==="在往前走") return "保持不断，比保持用力更重要。";
     return "今天只做一件：" + t.title + "。";
   }
@@ -4059,7 +4113,10 @@ window._renderGoals=renderGoals;
     const done=QUADRANT.filter(q=>qdone(q.id)).sort((a,b)=>(state["qd_"+b.id]||0)-(state["qd_"+a.id]||0));
     const nT=done.filter(q=>isToday(q.id)).length;
     const left=QUADRANT.filter(q=>!qdone(q.id)).length;
-    if(qcount) qcount.textContent=QUADRANT.length?(left?`剩 ${left} 件`:"全清了")+(nT?` · 今天完成 ${nT}`:""):"";
+    // 先说"今天完成了几件"，再说还剩几件。全是"还剩"，久了就只剩压力。
+    if(qcount) qcount.textContent=QUADRANT.length
+      ?((nT?`今天完成 ${nT}`:(left?"挑一件开头":"全清了 ✓"))+(left&&nT?` · 还剩 ${left}`:""))
+      :"";
 
     if(!done.length){ qarch.innerHTML='<div class="q-arch-empty">勾掉一件，它就挪到这儿归档——格子只留还没做的。</div>'; return; }
     const open=STORE.get(AKEY)==="1";
@@ -4076,6 +4133,13 @@ window._renderGoals=renderGoals;
     const row=el.closest(".q-item");
     if(row) row.classList.add("q-out");
     setTimeout(renderQuad,230);
+    // 勾掉一件必须有回声。原来点完只是静静挪走，等于白干；
+    // 这里把"今天清了几件"说出来，完成才会被记住。
+    try{
+      const nT2=QUADRANT.filter(x=>qdone(x.id)&&isToday(x.id)).length;
+      const left2=QUADRANT.filter(x=>!qdone(x.id)).length;
+      window._toast&&window._toast(left2?("✓ 清掉一件 · 今天 "+nT2+" 件"):"✓ 全清了，四格都空");
+    }catch(e){}
   });
 
   // 归档区：展开收起 / 放回（放回就把状态退回 todo）
@@ -4487,8 +4551,9 @@ window._renderGoals=renderGoals;
     for(;;){ const k=locDay(cc); if(s0.has(k)){ st++; cc.setDate(cc.getDate()-1); } else break; }
     const todayN=E.filter(e=>e.date===locDay()).length;
     const inboxN=(IDEAS||[]).filter(x=>x&&x.stage!=="settled"&&x.stage!=="dropped").length;
-    const bits=[todayN?("今天 "+todayN+" 条"):"今天还没记"];
-    if(st>=2) bits.push("连续 "+st+" 天");
+    // "今天几条 / 连续几天"交给输入框下面那条今日条去说（那里更醒目、也不带责备），
+    // 这里只留不相干的事实。两处说同一组数字，等于同一屏重复两遍。
+    const bits=[];
     if(inboxN) bits.push("灵感在盒 "+inboxN);
     bits.push("数据更新于 "+(D.updated?D.updated.slice(5,10).replace("-","/"):"—"));
     document.getElementById("subtitle").textContent=bits.join(" · ");
@@ -5338,7 +5403,7 @@ window._renderGoals=renderGoals;
     const el=$("syncPill"); if(!el) return;
     let text="…", k=kind||"";
     if(kind==="busy") text="同步中";
-    else if(!CFG||!CFG.repo){ text="未连接"; k=""; }
+    else if(!CFG||!CFG.repo){ text="仅本机"; k=""; }
     else if(kind==="ok") text="已同步";
     else if(kind==="warn"){ const m=/本地\s*(\d+)\s*处/.exec(html||""); text=m?(m[1]+" 处待传"):"待上传"; }
     else text="待同步";
