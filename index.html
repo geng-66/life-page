@@ -4652,14 +4652,17 @@ window._renderGoals=renderGoals;
     color:CAT[e.category]?CAT[e.category].c:"var(--accent)",
     label:CAT[e.category]?CAT[e.category].name:"记录",text:e.text||"",sub:KIND[e.kind]||"",
     hay:((e.text||"")+" "+(e.tags||[]).join(" ")+" "+((e.metrics&&e.metrics.book)||"")).toLowerCase()}));
-  (QUADRANT||[]).forEach(q=>items.push({date:q.due||q.created||"",t:"quadrant",k:"quadrant",key:q.id||"",
+  // 归档认的是"什么时候写下的"，不是"什么时候到期"——否则未来的提醒会排在最上面，
+  // 一条还没发生的事跑到了时间线头部，查历史时最容易被带偏。到期日降级成副标题。
+  (QUADRANT||[]).forEach(q=>items.push({date:q.created||q.due||"",t:"quadrant",k:"quadrant",key:q.id||"",
     color:"var(--c-study)",label:"四象限",text:q.text||"",
-    sub:(q.important?"重要":"次要")+" · "+(q.urgent?"紧急":"不急"),hay:(q.text||"").toLowerCase()}));
+    sub:(q.important?"重要":"次要")+" · "+(q.urgent?"紧急":"不急")+((q.due&&q.created&&q.due!==q.created)?" · 截止 "+q.due.slice(5):""),
+    hay:(q.text||"").toLowerCase()}));
   (NOTES||[]).forEach(n=>items.push({date:n.created||"",t:"note",k:"notes",key:keyOf(n),
     color:"var(--accent)",label:"便签",text:n.text||"",hay:(n.text||"").toLowerCase()}));
-  (REMINDERS||[]).forEach(r=>items.push({date:r.due||r.created||"",t:"reminder",k:"reminders",key:r.id||"",
+  (REMINDERS||[]).forEach(r=>items.push({date:r.created||r.due||"",t:"reminder",k:"reminders",key:r.id||"",
     color:"var(--c-diet)",label:r.done?"提醒 · 已完成":"提醒",text:r.text||"",
-    sub:r.time?("⏱ "+r.time):"",hay:(r.text||"").toLowerCase()}));
+    sub:"到期 "+(r.due||"—")+(r.time?" ⏱"+r.time:""),hay:(r.text||"").toLowerCase()}));
   (GOALS||[]).forEach(g=>items.push({date:g.created||"",t:"goal",k:"goals",key:keyOf(g),
     color:"var(--c-study)",label:"立目标",text:g.title||"",sub:g.metric||"",
     hay:((g.title||"")+" "+(g.desc||"")).toLowerCase()}));
