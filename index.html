@@ -37,6 +37,9 @@
   .sub{color:var(--muted);font-size:12px;margin-top:3px}
   .tbtn{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:7px 12px;font-size:12px;cursor:pointer;white-space:nowrap;transition:.2s}
   .tbtn:hover{border-color:var(--accent);color:var(--txt)}
+  /* 标题右侧的两个小入口：内参 / 我的 */
+  .hdr-go{padding:6px 11px;font-size:12px;border-radius:8px;color:var(--muted)}
+  .hdr-go.cur{color:var(--ink);border-color:var(--ink);background:rgba(201,160,106,.10)}
   .demo-tip{background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);color:var(--c-diet);font-size:12px;padding:8px 14px;border-radius:8px;margin-bottom:14px;display:none}
 
   .insight{background:linear-gradient(135deg,var(--insight),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:14px;font-size:14px;line-height:1.9}
@@ -670,13 +673,23 @@
   .focus .falso{border-top:1px solid var(--line);gap:6px 18px;font-size:11.5px}
   .focus .falso em{color:var(--line2)}
 
-  /* 今日 · 速览（一条数据带，不是六个盒子） */
+  /* 今日 · 速览（一条数据带，不是六个盒子）
+     手机上原来是 6 列：一列只有 60px，而"最近睡眠 · 小时"这一行不换行要 80px，
+     六列一起把内容顶到 490px——超出屏幕的部分被裁掉，看着就是"内容被挤没了"。
+     窄屏改 3 列两行，每格 120px，一行字放得下。 */
   .glance{grid-template-columns:repeat(6,1fr);gap:0;border-top:1px solid var(--line);
     border-bottom:1px solid var(--line);padding:13px 0;margin-bottom:18px}
   .glance .g{background:none;border:none;border-radius:0;padding:0 8px;text-align:left;border-left:1px solid var(--line)}
   .glance .g:first-child{border-left:none;padding-left:0}
   .glance .g .v{font-family:var(--num);font-size:25px;font-weight:600;letter-spacing:-.3px;line-height:1.15}
   .glance .g .k{font-size:10px;letter-spacing:.5px;margin-top:3px}
+  @media(max-width:620px){
+    .glance{grid-template-columns:repeat(3,1fr);gap:14px 0;padding:12px 0}
+    .glance .g{padding:0 10px}
+    .glance .g:nth-child(3n+1){border-left:none;padding-left:0}
+    .glance .g .v{font-size:23px}
+    .glance .g .k{white-space:normal;line-height:1.4;font-size:9.5px}
+  }
   .explore{padding:6px 0 2px}
   .explore button{background:none;border:1px solid var(--line);border-radius:6px;
     padding:5px 14px;font-size:11.5px;letter-spacing:1px;color:var(--muted)}
@@ -1059,8 +1072,12 @@
     .qn-btn{min-height:36px;padding:8px 13px;font-size:12.5px}
     .qn-btn.primary{font-weight:600}
     .sync-pill .pt{font-size:11px}
-    /* 手机上主题收进「⋯」菜单，头部只留一颗同步点 */
+    /* 手机上标题右侧只留"内参 / 我的"两个入口：
+       同步状态已经有一整行在「我的」页里，屏角还有一颗点，头部不必再挤一个药丸 */
     .hdr-r #themeBtn{display:none}
+    .hdr-r #syncPill{display:none}
+    .hdr-r{gap:6px}
+    .hdr-go{padding:6px 10px;font-size:12px}
     /* 底部 Tab：拇指区常驻，切换不用往回滚 */
     .tabs{position:fixed;left:0;right:0;bottom:0;margin:0;z-index:130;border-bottom:0;
       border-top:1px solid var(--line);align-items:stretch;gap:0;
@@ -1111,7 +1128,7 @@
      所以：字放大一点（12.5px，两个汉字 25px，一栏 74px 仍有富余），上下留白加回来，
      未选中压成灰、选中用加粗 + 一小段横线，眼睛只落在一个地方，整条就松了。 */
   .tabs#navBar .tab{flex:1 1 0;min-width:0;text-align:center;margin:0;
-    padding:9px 0 11px;font-size:12.5px;letter-spacing:.5px;line-height:1.2;
+    padding:10px 0 11px;font-size:13px;letter-spacing:.5px;line-height:1.2;
     white-space:nowrap;border:0;border-radius:0;
     color:var(--muted);font-weight:400;position:relative;
     -webkit-tap-highlight-color:transparent;transition:color .18s}
@@ -1138,7 +1155,8 @@
   html.sg-app-shell,html.sg-app-shell body{height:100%;overflow:hidden}
   html.sg-app-shell body{display:flex;flex-direction:column;padding-bottom:0;
     overscroll-behavior:none;-webkit-overflow-scrolling:auto}
-  html.sg-app-shell .wrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  html.sg-app-shell .wrap{flex:1 1 auto;width:100%;min-width:0;min-height:0;
+    overflow-y:auto;overflow-x:hidden;
     -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;
     padding-bottom:calc(18px + env(safe-area-inset-bottom))}
   html.sg-app-shell .tabs#navBar{position:relative;left:auto;right:auto;top:auto;bottom:auto;
@@ -1354,6 +1372,8 @@
       <div class="sub" id="subtitle">默默记录，自动分类，一眼看清</div>
     </div>
     <div class="hdr-r">
+      <button class="tbtn hdr-go" id="hdrBrief" title="每日内参">内参</button>
+      <button class="tbtn hdr-go" id="hdrMine" title="设置 · 数据 · 同步">我的</button>
       <button class="tbtn sync-pill" id="syncPill" title="同步状态 · 点开看详情"><span class="sd"></span><span class="pt">…</span></button>
       <button class="tbtn" id="themeBtn" title="切换明暗主题">切换主题</button>
     </div>
@@ -1682,7 +1702,6 @@
   <button class="tab" data-e="push">推进</button>
   <button class="tab" data-e="look">回看</button>
   <button class="tab" data-e="mind">思考</button>
-  <button class="tab" data-e="me">我的</button>
 </div>
 
 </div>
@@ -1725,7 +1744,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1216";
+var VER="1217";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2785,18 +2804,23 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
 // go() 的签名保持不变 —— 内部几十处 _goPanel("action") 之类不用动一行。
 (function(){
   const NAV=[
-    {e:"today",label:"今天",views:[["home","今日"],["brief","内参"]]},
+    // 「今天」只挂首页一面：原来还有一面"内参"，底部导航里已经有"今天"，
+    // 副导航再写一遍"今日/内参"就是同一件事说两遍，还白占一行。内参改到标题右侧。
+    {e:"today",label:"今天",views:[["home","今日"]]},
     {e:"push", label:"推进",views:[["goals","目标"],["action","行动"],["ideas","灵感"]]},
     {e:"look", label:"回看",views:[["log","记录"],["archive","存档"],["body","身体"],["overview","总览"]]},
     {e:"mind", label:"思考",views:[["net","知识网"],["advisor","专家"]]},
-    // 第五个入口：不是"再看一眼什么"，而是"管这个面板本身"。
-    // 数据管理、上传、主题、换版本都收在这里，省得再藏进一个小抽屉。
+    // 「我的」不再是底部第五栏（五栏挤），改成标题右上角一个按钮。
+    // 这个条目留着，是为了让 BY 映射和 mem 逻辑继续认得 mine/manage 这两页。
     {e:"me", label:"我的",views:[["mine","设置"]]}
   ];
   const BY={}; NAV.forEach(n=>{ n.views.forEach(v=>{ BY[v[0]]=n.e; }); BY[n.e]=null; });
   BY["manage"]="me";          // 数据管理挂在「我的」底下：进去时「我的」亮着，不会让人失向
+  BY["brief"]="today";        // 内参从标题右侧进，但归属仍是"今天"这一面
   const subBar=document.getElementById("subBar");
   const navBar=document.getElementById("navBar");
+  const hdrMine=document.getElementById("hdrMine");
+  const hdrBrief=document.getElementById("hdrBrief");
   // 每个入口上次停在哪一面：点"推进"回去接上，不用每次从目标重新走
   const mem=window.__navMem||(window.__navMem={});
 
@@ -2809,10 +2833,14 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     const entry=BY[p], n=entry?NAV.find(x=>x.e===entry):null;
     // 「我的」不记上次停在哪：它只有一个面，点了就该看到那张清单。
     // （数据管理虽然也算「我的」，但它自己是个深页，不占入口的记忆位）
-    if(entry&&entry!=="me") mem[entry]=p;
+    // 内参同理不记：否则点底部「今天」会被送进内参，而不是回到今天的首页。
+    if(entry&&entry!=="me"&&p!=="brief") mem[entry]=p;
     document.querySelectorAll(".page").forEach(x=>x.classList.remove("on"));
     document.getElementById("p-"+p).classList.add("on");
     navBar.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",!!entry&&b.dataset.e===entry));
+    // 「我的」「内参」在标题右侧，不在底部导航里，高亮要自己管
+    if(hdrMine) hdrMine.classList.toggle("cur",p==="mine"||p==="manage");
+    if(hdrBrief) hdrBrief.classList.toggle("cur",p==="brief");
     // 二级只在这个入口有多面时出现；只有一面（如数据管理）就不占地方
     if(n&&n.views.length>1){
       subBar.classList.add("on");
@@ -2837,6 +2865,8 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   }
 
   navBar.querySelectorAll(".tab").forEach(b=>{ b.onclick=()=>go(b.dataset.e); });
+  if(hdrMine) hdrMine.onclick=()=>go("mine");
+  if(hdrBrief) hdrBrief.onclick=()=>go("brief");
 
   // ===== 兜底：导航条必须钉在屏幕底 =====
   // 前面已经用"提到 body 下 + 实色底 + 单独合成层"堵了三条路，但手机上的浏览器千奇百怪
