@@ -3,7 +3,7 @@
   "short_name": "生活",
   "description": "私人生活记录面板（记录以密文存放）",
   "lang": "zh-CN",
-  "start_url": "./index.html?v=1213c",
+  "start_url": "./index.html?v=1213d",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
