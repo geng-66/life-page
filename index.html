@@ -1101,16 +1101,17 @@
     -webkit-backdrop-filter:none;backdrop-filter:none;
     transform:translateZ(0);-webkit-transform:translateZ(0);will-change:transform;
     /* 左右内边距对齐正文的 980px 容器，宽屏上不会被拉成一条横跨全屏的长条 */
-    padding:5px max(8px,calc((100vw - 980px)/2)) calc(4px + env(safe-area-inset-bottom))
+    padding:3px max(8px,calc((100vw - 980px)/2)) calc(3px + env(safe-area-inset-bottom))
               max(8px,calc((100vw - 980px)/2))}
   /* 五个入口挤在手机上：字小一点、上下留白收一点，别把「我的」挤成省略号 */
   @media(max-width:400px){
-    .tabs#navBar .tab{font-size:11.5px;letter-spacing:0;padding:10px 0 8px}
+    .tabs#navBar .tab{font-size:11px;letter-spacing:0;padding:9px 0 7px}
   }
   /* 回弹不再带动固定元素：手机上把页面往上拽过头，导航条会被一起拖出屏幕 */
   html,body{overscroll-behavior-y:contain}
-  .tabs#navBar .tab{flex:1;text-align:center;margin:0;padding:10px 0 8px;
-    font-size:12px;letter-spacing:.4px;line-height:1.2;
+  /* 五个入口等宽、字距收紧：五栏时 12px + 0.4 字距在窄屏上会挤到一起 */
+  .tabs#navBar .tab{flex:1;min-width:0;text-align:center;margin:0;padding:9px 0 7px;
+    font-size:11.5px;letter-spacing:0;line-height:1.25;white-space:nowrap;
     border-bottom:0;border-top:2px solid transparent;border-radius:0}
   .tabs#navBar .tab.on{border-top-color:var(--ink);border-bottom:0;font-weight:600}
   .tabs#navBar .nav-end{flex:0 0 auto;margin-left:0;align-self:center;padding-bottom:0}
@@ -1676,7 +1677,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1215";
+var VER="1215b";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2780,6 +2781,38 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   }
 
   navBar.querySelectorAll(".tab").forEach(b=>{ b.onclick=()=>go(b.dataset.e); });
+
+  // ===== 兜底：导航条必须钉在屏幕底 =====
+  // 前面已经用"提到 body 下 + 实色底 + 单独合成层"堵了三条路，但手机上的浏览器千奇百怪
+  // （有的在地址栏收起、键盘弹出时会把 fixed 元素算偏，表现就是"一滑就跟着跑"）。
+  // 这里不再假设 fixed 一定听话：每次滚动量一下导航条底边离屏幕底差多少，
+  // 跟"页面在最顶上时"的差值比一比，多出来多少就用位移补回去。
+  // 正常情况下差值恒为 0，这段代码一次都不会动到样式。
+  (function(){
+    if(window.__navGuard) return;
+    window.__navGuard=1;
+    var base=null, applied=0, raf=0;
+    function tick(){
+      raf=0;
+      var nb=document.getElementById("navBar");
+      if(!nb) return;
+      var gap=Math.round(window.innerHeight-nb.getBoundingClientRect().bottom);
+      if(window.scrollY<=2) base=gap;          // 停在最顶上时量到的就是"正确"的间距
+      else if(base===null) base=0;             // 从中间打开的（比如带 #archive），按 0 起算
+      var drift=gap-base;
+      // ±2px 是取整误差，不动；超过 8px 才认为是真的跑了（避免和弹性滚动的回弹互相拉扯）
+      if(Math.abs(drift)<=2) return;
+      var next=Math.round(applied+drift);
+      if(Math.abs(next)>400) next=drift;         // 明显是换页/换屏，重新对齐
+      if(next===applied) return;
+      applied=next;
+      nb.style.transform="translateY("+applied+"px) translateZ(0)";
+    }
+    function onScroll(){ if(!raf) raf=requestAnimationFrame(tick); }
+    document.addEventListener("scroll",onScroll,{passive:true,capture:true});
+    window.addEventListener("resize",onScroll);
+    setTimeout(tick,500);
+  })();
   const meList=document.getElementById("meList");
   if(meList) meList.querySelectorAll(".mir[data-p]").forEach(x=>{ x.onclick=()=>go(x.dataset.p); });
   const meTheme=document.getElementById("meTheme");
