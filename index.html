@@ -4974,7 +4974,9 @@ window._renderGoals=renderGoals;
   const CFG_KEY="life-sync-gh", META_KEY="life-sync-meta", PASS_KEY="life-sync-pass";
   const ITER=210000;
   const $=id=>document.getElementById(id);
-  const dot=$("syncDot"), stateEl=$("syncState");
+  // 这几个引用会被"原地重绘"换掉（__rerender 会把 body 整个替换），所以必须是 let 且能重取。
+  // 否则重绘后状态文字会写进已经脱离文档的旧节点，用户看到的永远是旧提示 —— 就像"点了没反应"。
+  let dot=$("syncDot"), stateEl=$("syncState");
   if(!stateEl||!dot) return;
 
   const readJSON=(k,d)=>{ try{ const v=JSON.parse(STORE.get(k)||"null"); return v&&typeof v==="object"?v:d; }catch(e){ return d; } };
@@ -4987,7 +4989,7 @@ window._renderGoals=renderGoals;
 
   let CFG=readJSON(CFG_KEY,{}), META=readJSON(META_KEY,{});
   const PASS=()=>STORE.get(PASS_KEY)||"";
-  const textarea=$("syncText"), box=$("syncMoveBox");
+  let textarea=$("syncText"), box=$("syncMoveBox");
   // 自动上传控制器：挂 window 上，整页重绘后仍是同一个对象，定时器/写入标志都放这儿。
   // 发布版（门禁外壳）自带屏角胶囊自动上传，SHELL 为真时面板这套不装，避免一条改动传两遍。
   const AUTO=window.__lifeAuto||(window.__lifeAuto={timer:null,writing:false,schedule:null});
@@ -5240,23 +5242,41 @@ window._renderGoals=renderGoals;
     busy("正在解密并合并…");
     applyPayload(await decrypt(PASS(), JSON.parse(r.text)), r.sha);
   }
+  // 落地：把合并结果写进本机，然后让屏幕立刻反映出来。
+  // 以前直接 location.reload()，但在预览面板 / 内嵌 webview 里整页刷新经常不生效，
+  // 数据明明写进去了、屏幕还是旧的 —— 用户看到的就是"点了没反应 / 同步不了"。
+  // 改成优先原地重绘（__rerender 只重建 DOM、不刷新页面），实在不行才退回整页重载。
+  function land(m, meta, page, msg){
+    AUTO.writing=true;
+    try{
+      STORE.set("life-base-override",JSON.stringify(m.snap));
+      saveOV(m.ov);
+      STORE.set(META_KEY,JSON.stringify(meta));
+      // lastHash 是按合并结果算的，落地后 mergedData 会再补齐/重排，留个标记让绘制时重算一次。
+      STORE.set("life-just-applied","1");
+    }finally{ AUTO.writing=false; }
+    META=meta;
+    try{ location.hash=(page||"manage")+"&saved=1"; }catch(e){}
+    if(typeof window.__rerender==="function"){
+      try{
+        window.__rerender(page||"manage","");
+        if(window._syncAfterRender) window._syncAfterRender();   // 重绘后重新取元素引用并刷新表单
+        if(msg) toast(msg);
+        return;
+      }catch(e){ /* 重绘失败就退回整页重载 */ }
+    }
+    location.reload();
+  }
   function applyPayload(p,remoteSha){
     if(!p||!p.snap||typeof p.snap!=="object"||!Array.isArray(p.snap.entries))
       throw new Error("内容不像一份完整的同步快照，没敢覆盖本地。");
-    AUTO.writing=true;   // 这一串写入是落地，别被自动上传当成"本地改动"
     // 关键：不是拿云端盖本地，而是把云端并进本地。这样本地没上传的东西不会因为一次下载就没了。
     const m=mergeSnap(snapshot(), p.snap, OV, p.ov||{});
-    STORE.set("life-base-override",JSON.stringify(m.snap));
-    saveOV(m.ov);
-    STORE.set(META_KEY,JSON.stringify({
+    land(m,{
       lastUp:p.updated||null, lastDown:new Date().toISOString(),
       lastHash:hashStr(JSON.stringify(m.snap)),
-      remoteSha:remoteSha||null}));
-    // lastHash 是按合并结果算的，落地后 mergedData 会再补齐/重排，留个标记让重载后重算一次。
-    STORE.set("life-just-applied","1");
-    AUTO.writing=false;
-    try{ location.hash="manage&saved=1"; }catch(e){}
-    location.reload();
+      remoteSha:remoteSha||null
+    }, "manage", "✓ 已合并云端");
   }
   async function doBoth(){
     needCfg();
@@ -5270,16 +5290,11 @@ window._renderGoals=renderGoals;
     const text=JSON.stringify(await encrypt(PASS(),{v:1,app:"life-log",updated:new Date().toISOString(),snap:m.snap,ov:m.ov}));
     const jr=await ghPut(text, r.sha);
     const newSha=(jr&&jr.content&&jr.content.sha)||r.sha||null;
-    AUTO.writing=true;
-    STORE.set("life-base-override",JSON.stringify(m.snap));
-    saveOV(m.ov);
-    STORE.set(META_KEY,JSON.stringify({
-      lastUp:new Date().toISOString(), lastDown:new Date().toISOString(),
-      lastHash:hashStr(JSON.stringify(m.snap)), remoteSha:newSha}));
-    STORE.set("life-just-applied","1");
-    AUTO.writing=false;
-    try{ location.hash="manage&saved=1"; }catch(e){}
-    location.reload();
+    const now=new Date().toISOString();
+    land({snap:m.snap, ov:m.ov}, {
+      lastUp:now, lastDown:now,
+      lastHash:hashStr(JSON.stringify(m.snap)), remoteSha:newSha
+    }, "manage", "✓ 已双向合并");
   }
 
   // ---------- 手动搬运：零配置也能跨设备 ----------
@@ -5300,50 +5315,90 @@ window._renderGoals=renderGoals;
   }
 
   // ---------- 绑定 ----------
+  // 出错不自动擦：以前 4.5 秒就把红字抹掉，用户根本来不及看，只能反复说"同步不了"。
+  // 现在错误一直留在卡片上，直到下一次操作把它覆盖 —— 想藏也藏不住。
   const guard=fn=>async(...a)=>{
     try{ await fn(...a); }
-    catch(err){ setState("<em>"+(err&&err.message?err.message:err)+"</em>","warn"); setTimeout(paint,4500); }
+    catch(err){
+      setState("<em>"+(err&&err.message?err.message:err)+"</em>","warn");
+      try{ console.error("[sync]",err); }catch(e){}
+    }
   };
 
-  $("syncPass").value=PASS();
-  $("syncRepo").value=CFG.repo||"";
-  $("syncPath").value=CFG.path||"life-sync.json";
-  $("syncBranch").value=CFG.branch||"main";
-  $("syncToken").value=CFG.token||"";
+  // 重绘后重新取元素引用并回填表单值。
+  // __rerender 会把 body 整个换掉，旧的 dot/stateEl/textarea 全部作废，不重取就会"写到空气里"。
+  function rebindUI(){
+    dot=$("syncDot"); stateEl=$("syncState");
+    textarea=$("syncText"); box=$("syncMoveBox");
+    const p=$("syncPass"), rp=$("syncRepo"), pa=$("syncPath"), br=$("syncBranch"), tk=$("syncToken");
+    if(p) p.value=PASS();
+    if(rp) rp.value=CFG.repo||"";
+    if(pa) pa.value=CFG.path||"life-sync.json";
+    if(br) br.value=CFG.branch||"main";
+    if(tk) tk.value=CFG.token||"";
+    paint();
+  }
 
-  $("syncSave").onclick=()=>{
-    const pass=$("syncPass").value.trim();
-    if(pass&&pass.length<6){ alert("口令至少要 6 位——它是唯一一把钥匙，太短等于没有。"); return; }
-    if(pass) STORE.set(PASS_KEY,pass);
-    CFG={repo:$("syncRepo").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,""),
-         path:$("syncPath").value.trim()||"life-sync.json",
-         branch:$("syncBranch").value.trim()||"main",
-         token:$("syncToken").value.trim()};
-    STORE.set(CFG_KEY,JSON.stringify(CFG));
-    paint(); toast("✓ 设置已存在本机");
+  const ACTIONS={
+    syncSave:()=>{
+      const pass=$("syncPass").value.trim();
+      if(pass&&pass.length<6){ alert("口令至少要 6 位——它是唯一一把钥匙，太短等于没有。"); return; }
+      if(pass) STORE.set(PASS_KEY,pass);
+      CFG={repo:$("syncRepo").value.trim().replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,""),
+           path:$("syncPath").value.trim()||"life-sync.json",
+           branch:$("syncBranch").value.trim()||"main",
+           token:$("syncToken").value.trim()};
+      STORE.set(CFG_KEY,JSON.stringify(CFG));
+      paint(); toast("✓ 设置已存在本机");
+    },
+    syncTest:guard(async()=>{
+      needCfg(); busy("正在连…");
+      const r=await ghGet();
+      setState(r
+        ? "连上了 · 远端已有密文（<b>"+Math.max(1,Math.round(r.text.length/1024))+" KB</b>），可以直接下载"
+        : "连上了 · 远端还没有文件，第一次上传会新建","ok");
+    }),
+    syncUp:guard(()=>doUp()),
+    syncDown:guard(doDown),
+    syncBoth:guard(doBoth),
+    syncMove:()=>{
+      const bx=$("syncMoveBox"), ta=$("syncText");
+      if(!bx) return;
+      bx.classList.toggle("on");
+      if(bx.classList.contains("on")&&ta) ta.focus();
+    },
+    syncMoveClose:()=>{ const bx=$("syncMoveBox"); if(bx) bx.classList.remove("on"); },
+    syncCopy:guard(copyCipher),
+    syncPaste:guard(pasteCipher),
+    syncForget:()=>{
+      if(!confirm("清掉这台设备上存的口令和令牌？\n\n云端和本地数据都不受影响，只是下次要重新填一遍。")) return;
+      STORE.del(CFG_KEY); STORE.del(PASS_KEY); STORE.del(META_KEY);
+      CFG={}; META={};
+      const p=$("syncPass"), rp=$("syncRepo"), tk=$("syncToken");
+      if(p) p.value=""; if(rp) rp.value=""; if(tk) tk.value="";
+      paint(); toast("已清除");
+    }
   };
-  $("syncTest").onclick=guard(async()=>{
-    needCfg(); busy("正在连…");
-    const r=await ghGet();
-    setState(r
-      ? "连上了 · 远端已有密文（<b>"+Math.max(1,Math.round(r.text.length/1024))+" KB</b>），可以直接下载"
-      : "连上了 · 远端还没有文件，第一次上传会新建","ok");
-    setTimeout(paint,7000);
-  });
-  $("syncUp").onclick=guard(()=>doUp());
-  $("syncDown").onclick=guard(doDown);
-  $("syncBoth").onclick=guard(doBoth);
-  $("syncMove").onclick=()=>{ box.classList.toggle("on"); if(box.classList.contains("on")) textarea.focus(); };
-  $("syncMoveClose").onclick=()=>box.classList.remove("on");
-  $("syncCopy").onclick=guard(copyCipher);
-  $("syncPaste").onclick=guard(pasteCipher);
-  $("syncForget").onclick=()=>{
-    if(!confirm("清掉这台设备上存的口令和令牌？\n\n云端和本地数据都不受影响，只是下次要重新填一遍。")) return;
-    STORE.del(CFG_KEY); STORE.del(PASS_KEY); STORE.del(META_KEY);
-    CFG={}; META={};
-    $("syncPass").value=""; $("syncRepo").value=""; $("syncToken").value="";
-    paint(); toast("已清除");
-  };
+  window.__syncActions=ACTIONS;
+  // 用 document 上的事件委托，而不是给按钮挂 onclick：
+  // 重绘会把按钮节点整批换掉，挂在上面的 onclick 跟着消失；委托监听挂在 document 上，不受重绘影响。
+  if(!window.__syncActHooked){
+    window.__syncActHooked=true;
+    document.addEventListener("click",function(ev){
+      let t=ev.target;
+      while(t&&t!==document){
+        const id=t.id;
+        if(id&&Object.prototype.hasOwnProperty.call(window.__syncActions||{},id)){
+          ev.preventDefault();
+          window.__syncActions[id]();
+          return;
+        }
+        t=t.parentNode;
+      }
+    });
+  }
+  window._syncAfterRender=rebindUI;
+  rebindUI();
   // ---------- 自动上传：改完几秒后自己加密传上云 ----------
   // 触发点：任何写进 life-edits-v1 的编辑（记一条、改目标、勾待办……都汇到 saveOV）。
   // 只在本机面板生效；发布版由外壳胶囊接管（SHELL 为真就跳过），免得一条改动传两遍。
