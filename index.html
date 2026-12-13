@@ -1388,7 +1388,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213c";
+var VER="1213d";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -1400,8 +1400,17 @@ var G=null, booted=false;
 
 /* ---------------- 存储（读写都可能被隐私模式掐断，一律兜住） ---------------- */
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
-function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
-function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+/* 有的机型把网页"添加到桌面"之后，退出应用会把 localStorage 清干净 ——
+   等于每次打开都是一台新设备，只能重新填仓库和令牌。cookie 一般能留住，
+   所以仓库设置和口令另存一份 cookie，重启时拿来恢复。
+   本地明文数据（K_OVR）绝不放 cookie：那是整份记录，几百 KB 到几 MB，
+   而且 cookie 会随每个静态请求发出去。 */
+var CK_MAP={}; CK_MAP[K_CFG]="ck-cfg"; CK_MAP[K_PASS]="ck-pass";
+function ckSet(n,v){ try{ document.cookie=n+"="+encodeURIComponent(v)+";path=/;max-age=31536000;SameSite=Lax"; }catch(e){} }
+function ckGet(n){ try{ var m=document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)")); return m?decodeURIComponent(m[1]):""; }catch(e){ return ""; } }
+function ckDel(n){ try{ document.cookie=n+"=;path=/;max-age=0"; }catch(e){} }
+function lsSet(k,v){ var ok=false; try{ localStorage.setItem(k,v); ok=true; }catch(e){} if(CK_MAP[k]) ckSet(CK_MAP[k],v); return ok; }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} if(CK_MAP[k]) ckDel(CK_MAP[k]); }
 function jget(k,d){ try{ var v=JSON.parse(lsGet(k)||"null"); return v&&typeof v==="object"?v:d; }catch(e){ return d; } }
 function sess(k,v){ try{ if(v===undefined) return sessionStorage.getItem(k); if(v===null) sessionStorage.removeItem(k); else sessionStorage.setItem(k,v); }catch(e){} return null; }
 
@@ -1728,10 +1737,33 @@ function start(){
   // 刚在本页下拉过并 reload：本机已是云端那份，别再拉一次（也避免离线时拉不动）
   var just=sess(JUST); if(just) sess(JUST,null);
   cfg=jget(K_CFG,{}); pass=lsGet(K_PASS)||""; META=jget(K_META,{});
+  // 容器清过 localStorage？用 cookie 里的凭证捞回来，别让人每次都重填
+  if(!cfg.repo){
+    var c=ckGet("ck-cfg");
+    if(c){ try{ var o=JSON.parse(c); if(o&&o.repo){ cfg=o; lsSet(K_CFG,c); } }catch(e){} }
+  }
+  if(!pass){
+    var pp=ckGet("ck-pass");
+    if(pp){ pass=pp; lsSet(K_PASS,pp); }
+  }
   if(just&&lsGet(K_OVR)) return finish();
   // 有本机缓存就离线优先：先开面板，网络的事放后台。
   // 反过来说：绝不在启动时静默用云端覆盖本机——手机上没来得及上传的那几条会消失。
   if(lsGet(K_OVR)&&cfg.repo&&cfg.token&&pass) return finish();
+  // 凭证齐、本机缓存却没了（就是"每次重开都要重输"的那种机型）：
+  // 自己拉一次填上再进面板，不再用表单拦人。
+  if(cfg.repo&&cfg.token&&pass){
+    showGate("");
+    busy("正在从云端取回…");
+    pull().then(function(got){
+      writeLocal(got.payload,got.sha);
+      finish();
+    }).catch(function(e){
+      unbusy();
+      setErr((e&&e.message)||String(e));
+    });
+    return;
+  }
   if(cfg.repo||cfg.token||pass) return showGate("");
   showGate("");
 }
