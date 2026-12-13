@@ -3,7 +3,7 @@
   "short_name": "生活",
   "description": "私人生活记录面板（记录以密文存放）",
   "lang": "zh-CN",
-  "start_url": "./index.html?v=1214b",
+  "start_url": "./index.html?v=1215",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -15,9 +15,9 @@
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "记一笔", "short_name": "记一笔", "url": "./index.html?v=1214b&a=new",
+    { "name": "记一笔", "short_name": "记一笔", "url": "./index.html?v=1215&a=new",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "看今天", "short_name": "今天", "url": "./index.html?v=1214b#today",
+    { "name": "看今天", "short_name": "今天", "url": "./index.html?v=1215#today",
       "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }
