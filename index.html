@@ -1971,7 +1971,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1221";
+var VER="1222";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2228,7 +2228,7 @@ var TPL=
 +       '页面代码是公开的，<b>密文和口令都不在里面</b>。</p>'
 +       '<p>换设备、换浏览器都要重新填一次；公共电脑上用完点下面「忘掉这台设备」。</p>'
 +     '</details>'
-+     '<span class="sg-reset" id="sgSkip" style="display:none">连不上？先空着进面板，稍后用「我的 → 数据管理 → 导入」把记录放回来</span>'
++     '<span class="sg-reset" id="sgSkip" style="display:none">连不上？先空着进面板 —— 记录还在云端，稍后用「数据管理 → ⇄ 手动搬运」搬过来</span>'
 +     '<span class="sg-reset" id="sgReset">忘掉这台设备（清掉令牌、口令与本机缓存）</span>'
 +   '</div>'
 +   '<div id="sgBusy" style="display:none"><p class="sg-busy"><span class="sg-spin"></span><span id="sgBusyTxt"></span></p>'
@@ -2300,8 +2300,8 @@ async function unlock(){
 function offerSkip(){ var sk=q("#sgSkip"); if(sk) sk.style.display=""; }
 function skipEmpty(){
   if(booted) return;
-  if(!confirm("云端这次没取到。\n\n先进去只是让你能操作，面板现在是空的。\n记录仍然在云端，网络恢复后会自动补下来；也可以「我的 → 数据管理 → 导入」放回你导出的 data.js。\n\n继续？")) return;
-  finish("云端这次没取到，面板是空的。网络好了会自动补；也可以去「我的 → 数据管理 → 导入」放回记录。");
+  if(!confirm("云端这次没取到。\n\n先进去只是让你能操作，面板现在是空的。\n记录仍然在云端，网络恢复后会自动补下来。\n要马上拿回来：电脑上「数据管理 → ⇄ 手动搬运 → 复制密文」，在手机同一处粘进去。\n\n继续？")) return;
+  finish("云端这次没取到，面板是空的。记录还在云端，网络好了会自动补；急着要就在「数据管理 → ⇄ 手动搬运」里粘密文。");
 }
 function reset(){
   if(!confirm("忘掉这台设备？\n\n会清掉：仓库设置、访问令牌、口令、以及这台设备缓存的明文数据。\n不会动：私有仓库里的密文。\n\n下次要重新填一遍。")) return;
