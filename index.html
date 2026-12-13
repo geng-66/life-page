@@ -1590,6 +1590,7 @@
       <div class="more-menu" id="moreMenu">
         <div class="mi" data-p="manage"><span class="ic" style="color:var(--c-mind)">✎</span><span><span class="mn">数据管理</span><span class="md">自己增删改 · 导出留档</span></span></div>
         <div class="mi" id="miTheme"><span class="ic" style="color:var(--c-study)">◐</span><span><span class="mn">明暗主题</span><span class="md">夜里暗色，白天纸色</span></span></div>
+        <div class="mi" id="miReload"><span class="ic" style="color:var(--c-diet)">↻</span><span><span class="mn">刷新到最新版</span><span class="md" id="miReloadMd">页面停在旧版时点这里</span></span></div>
       </div>
     </div>
   </div>
@@ -1610,7 +1611,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1214a";
+var VER="1214b";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2644,6 +2645,19 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   document.querySelectorAll('.more-menu .mi[data-p]').forEach(x=>{ x.onclick=()=>go(x.dataset.p); });
   const miTheme=document.getElementById("miTheme");
   if(miTheme) miTheme.onclick=()=>{ closeMenu(); const tb=document.getElementById("themeBtn"); if(tb) tb.click(); };
+  // 强制刷新：浏览器把旧页面留在缓存里时，光"重开"没用——换个查询串才会重新下载。
+  // 免密入口的凭证在 #hash 里，换查询串带不过去，所以这里把 hash 原样接上。
+  const miReload=document.getElementById("miReload");
+  if(miReload) miReload.onclick=()=>{
+    closeMenu();
+    const md=document.getElementById("miReloadMd");
+    if(md) md.textContent="正在取最新版…";
+    const q="?r="+Date.now()+(location.search.indexOf("nv=1")>=0?"&nv=1":"");
+    try{ location.replace(location.pathname+q+(location.hash||"")); }
+    catch(e){ location.href=location.pathname+q+(location.hash||""); }
+  };
+  const miReloadMd=document.getElementById("miReloadMd");
+  if(miReloadMd&&window.__SHELLVER) miReloadMd.textContent="当前 v"+window.__SHELLVER;
   const g4m=document.getElementById("g4more");
   if(g4m) g4m.onclick=()=>{ go("look"); try{ window.scrollTo({top:0,behavior:"smooth"}); }catch(e){} };
   moreBtn.onclick=(e)=>{e.stopPropagation();const op=moreWrap.classList.toggle("open");moreMenu.classList.toggle("open",op);};
