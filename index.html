@@ -312,6 +312,10 @@
   /* 行动页：四象限 / 便签 / 提醒 */
   .quad-desc{font-size:11.5px;color:var(--muted);margin:-4px 0 13px;line-height:1.7}
   .quad{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  /* 首页那份四象限默认收起：标题行还在（一眼知道有几件要事），格子先不摊开 */
+  #quadHome.folded .quad-desc,#quadHome.folded .quad,#quadHome.folded #qArch{display:none}
+  #quadHome.folded{padding-bottom:16px}
+  #quadHome.folded h2{margin-bottom:0}
   /* 手机上也保持 2×2：一格一屏的四象限，等于把"要事"藏到折叠以下，看不出全貌 */
   @media(max-width:620px){
     .quad{gap:8px}
@@ -1398,27 +1402,19 @@
   <div class="subtabs" id="subBar"></div>
 
   <div class="page on" id="p-home">
+    <!-- 习惯养成的第一屏只留三件事：今天做了多少（七格）、现在做哪一件、这周怎么样。
+         统计数字、四象限、入口条全部收起来——每多一个数字，就多一个不去动手的理由。 -->
     <div class="tstrip" id="todayStrip"></div>
-    <div class="g4card" id="g4card">
-      <div class="g4h"><span>近 7 天</span><button id="g4more">回看全部 →</button></div>
-      <div class="glance4" id="glance4"></div>
-    </div>
 
-    <div class="card" id="quadHome">
-      <h2>四象限 · 要事优先<span class="hsub" id="qCount"></span><button class="foldbtn" id="qAdd">+ 加一件</button></h2>
-      <div class="quad-desc">按重要 × 紧急分四类。真正的杠杆在"重要不紧急"那一格——提前做，少救火。勾掉一件就从格子里挪走归档。<b>长按一条可以改</b>。</div>
+    <div class="focus" id="focus"></div>
+
+    <div class="weekly" id="weekly"></div>
+
+    <div class="card folded" id="quadHome">
+      <h2>四象限 · 要事优先<span class="hsub" id="qCount"></span><button class="foldbtn" id="qFold">展开</button><button class="foldbtn" id="qAdd">+ 加一件</button></h2>
+      <div class="quad-desc">按重要 × 紧急分四类。真正的杠杆在"重要不紧急"那一格——提前做，少救火。<b>长按一条可以改</b>。</div>
       <div class="quad" id="quad"></div>
       <div id="qArch"></div>
-    </div>
-
-    <div class="brief-line" id="briefLine" style="display:none"></div>
-    <div class="weekly" id="weekly"></div>
-    <div class="focus" id="focus"></div>
-    <div class="glance" id="glance"></div>
-    <div class="explore" id="explore">
-      <button class="ex-a" data-go="action"><span class="ex-l">推进</span><span class="ex-v" id="exPush">行动 · 目标 · 灵感</span><span class="ex-arr">→</span></button>
-      <button class="ex-a" data-go="log"><span class="ex-l">回看</span><span class="ex-v" id="exLook">记录 · 身体 · 总览</span><span class="ex-arr">→</span></button>
-      <button class="ex-a" data-go="net"><span class="ex-l">思考</span><span class="ex-v" id="exMind">知识网 · 概念</span><span class="ex-arr">→</span></button>
     </div>
   </div>
 
@@ -1510,6 +1506,12 @@
 
   <div class="page" id="p-overview">
     <div class="demo-tip" id="demoTip">当前含示例数据（黄色 demo 标记），只为展示效果。真实数据沉淀后可删掉 data.js 里带 source:"demo" 的条目。</div>
+    <!-- 近 7 天四个数原来在首页最上面，是最容易变成"每日扫一眼就划走"的那种摆设。
+         挪到总览：想看的时候一次看全，平时不占第一屏。 -->
+    <div class="g4card" id="g4card">
+      <div class="g4h"><span>近 7 天</span><button id="g4more">身体数据 →</button></div>
+      <div class="glance4" id="glance4"></div>
+    </div>
     <div class="insight" id="insight"></div>
     <div class="stats" id="stats"></div>
     <div class="grid">
@@ -1626,6 +1628,21 @@
       <div class="me-kv" id="meStats"></div>
       <div class="me-foot">记录只存在这台设备和你的私有仓库里，不做云端托管。<br>口令不上传、也没有找回通道——忘了只能重设一句、重新传一份。</div>
     </div>
+
+    <!-- 数据源与技术说明原来钉在每一页最底下，占两行、看完也没动作可做。
+         挪到这里：想知道的时候翻得到，平时不占任何一页的地方。 -->
+    <div class="foot">
+      <div class="foot-line">数据源 life-log/data.js · 对话、手环、知识网自动沉淀 · 双击本文件离线查看</div>
+      <details class="foot-more">
+        <summary>字段与来源说明</summary>
+        <div>专家：advisors 名册按领域看对应记录，advice 存具体指导（短期/长期）· 为思路参考，不替代诊疗<br>
+        行动：quadrant 四象限 / notes 便签 / reminders 提醒 · 四象限勾完即归档、status 写回本地编辑层，提醒勾选存浏览器本地<br>
+        灵感：ideas 存还没想透的问题 · why 入盒理由、stage 阶段（入盒/切割/挖矿/输出/沉淀）、gate 门禁四问、due = 入盒 + 两周 · 便签可一键升格
+        数据管理：自己增删改存浏览器本地，导出 data.js 覆盖原文件后助手可见<br>
+        知识网：概念存 concepts、关联存 relations，记录用 concepts 字段挂到知识点上<br>
+        手环：华为官方数据副本 → import_huawei.py → 本面板自动刷新</div>
+      </details>
+    </div>
   </div>
 
   <div class="page" id="p-manage">
@@ -1682,19 +1699,6 @@
       <div id="mgList"></div>
     </div>
   </div>
-
-  <div class="foot">
-    <div class="foot-line">数据源 life-log/data.js · 对话、手环、知识网自动沉淀 · 双击本文件离线查看</div>
-    <details class="foot-more">
-      <summary>字段与来源说明</summary>
-      <div>专家：advisors 名册按领域看对应记录，advice 存具体指导（短期/长期）· 为思路参考，不替代诊疗<br>
-      行动：quadrant 四象限 / notes 便签 / reminders 提醒 · 四象限勾完即归档、status 写回本地编辑层，提醒勾选存浏览器本地<br>
-      灵感：ideas 存还没想透的问题 · why 入盒理由、stage 阶段（入盒/切割/挖矿/输出/沉淀）、gate 门禁四问、due = 入盒 + 两周 · 便签可一键升格
-      数据管理：自己增删改存浏览器本地，导出 data.js 覆盖原文件后助手可见<br>
-      知识网：概念存 concepts、关联存 relations，记录用 concepts 字段挂到知识点上<br>
-      手环：华为官方数据副本 → import_huawei.py → 本面板自动刷新</div>
-    </details>
-  </div>
 </div>
 
 <div class="tabs" id="navBar">
@@ -1744,7 +1748,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1217";
+var VER="1218";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -2940,7 +2944,19 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   window._paintMine=paintMine;
 
   const g4m=document.getElementById("g4more");
-  if(g4m) g4m.onclick=()=>{ go("look"); try{ window.scrollTo({top:0,behavior:"smooth"}); }catch(e){} };
+  if(g4m) g4m.onclick=()=>{ go("body"); try{ window.scrollTo({top:0,behavior:"smooth"}); }catch(e){} };
+
+  // 四象限默认收起：首页第一屏只留"今天"和"下一件"。
+  // 它没被删——想按要事排的时候一点就展开，但不再天天挡在眼前。
+  const qFold=document.getElementById("qFold");
+  const quadHome=document.getElementById("quadHome");
+  if(qFold&&quadHome){
+    qFold.onclick=function(){
+      const folded=quadHome.classList.toggle("folded");
+      qFold.textContent=folded?"展开":"收起";
+    };
+    qFold.textContent=quadHome.classList.contains("folded")?"展开":"收起";
+  }
 
   window._goPanel=go; // 供记录页、便签升格等处跳转调用
   window._navEntry=()=>BY[window._curPage]||null;
@@ -3021,6 +3037,16 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     days.sort(); daySet=new Set(days);
     week=E.filter(e=>daySet.has(e.date));
   }
+  // 一条记录都没有的时候，不摆"这周记了 0 条"——
+  // 空状态里再强调一次"你没有"，除了让人欠着，什么也不给。
+  if(!E.length){
+    if(box) box.style.display="none";
+    const g4c=document.getElementById("g4card"); if(g4c) g4c.style.display="none";
+    return;
+  }
+  if(box) box.style.display="";
+  const g4c2=document.getElementById("g4card"); if(g4c2) g4c2.style.display="";
+
   const byDate={}; E.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
   const metric=(e,k)=>e.metrics&&e.metrics[k]!=null?e.metrics[k]:null;
   const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
@@ -3188,13 +3214,12 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
       desc:manual.desc||"", action:manual.action||"去看看", p:manual.go||"log", pinned:true
     } : cands[idx];
     const rest = manual ? [] : cands.filter((_,i)=>i!==idx);
-    const dots = (!manual&&cands.length>1)
-      ? `<span class="fdots">${cands.map((_,i)=>`<i class="${i===idx?"on":""}" data-i="${i}"></i>`).join("")}</span>` : "";
-    const tag = manual
-      ? `<span class="fpin">✦ 你置顶的</span>`
-      : `<span class="fhint">点小圆点换一条看</span>`;
-    const restHtml = rest.length
-      ? `<div class="falso">${rest.slice(0,3).map(c=>`<span data-swap="${cands.indexOf(c)}"><em>${c.ico}</em><b>${esc(c.title)}</b></span>`).join("")}</div>` : "";
+    // 一次只给一件。
+    // 原来这里挂着"点小圆点换一条看"和最多 3 条备选，等于在一屏里摆出四个焦点——
+    // 有四个选项的时候，人往往一个都不动。其余的都在"推进"页里，想全看就走那边。
+    const dots = "";
+    const tag = manual ? `<span class="fpin">✦ 你置顶的</span>` : "";
+    const restHtml = "";
     focusBox.className="focus "+top.lv;
     focusBox.innerHTML=`
       <div class="fh"><span class="live"></span>此刻最该关心的${tag}${dots}</div>
@@ -3241,7 +3266,10 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   g.push({v:mood!=null?mood:"—",k:"最近心境",u:"/10"});
   g.push({v:readWeek||"—",k:"本周阅读",u:"分钟"});
   g.push({v:streak||0,k:"连续记录",u:"天"});
-  document.getElementById("glance").innerHTML=g.map(x=>`<div class="g"><div class="v">${esc(String(x.v))}</div><div class="k">${esc(x.k)} · ${esc(x.u)}</div></div>`).join("");
+  // 六个数字那一排已经撤下首页（四个数在总览里，够看了）。留个保护，
+  // 免得整段因为一个不存在的节点报错、把后面的渲染全带掉。
+  const gl=document.getElementById("glance");
+  if(gl) gl.innerHTML=g.map(x=>`<div class="g"><div class="v">${esc(String(x.v))}</div><div class="k">${esc(x.k)} · ${esc(x.u)}</div></div>`).join("");
 })();
 
 // 今日条：一进来先说"你已经做了什么"，而不是"你还欠什么"。
@@ -4596,9 +4624,16 @@ window._renderGoals=renderGoals;
     const nT=done.filter(q=>isToday(q.id)).length;
     const left=QUADRANT.filter(q=>!qdone(q.id)).length;
     // 先说"今天完成了几件"，再说还剩几件。全是"还剩"，久了就只剩压力。
-    if(qcount) qcount.textContent=QUADRANT.length
-      ?((nT?`今天完成 ${nT}`:(left?"挑一件开头":"全清了 ✓"))+(left&&nT?` · 还剩 ${left}`:""))
-      :"";
+    // 折叠状态下这是唯一还能看见的一行，所以件数要写清楚。
+    if(qcount){
+      if(!QUADRANT.length) qcount.textContent="";
+      else{
+        const parts=[];
+        if(nT) parts.push("今天完成 "+nT);
+        parts.push(left?("还剩 "+left):"全清了 ✓");
+        qcount.textContent=parts.join(" · ");
+      }
+    }
 
     if(!done.length){ qarch.innerHTML='<div class="q-arch-empty">勾掉一件，它就挪到这儿归档——格子只留还没做的。</div>'; return; }
     const open=STORE.get(AKEY)==="1";
