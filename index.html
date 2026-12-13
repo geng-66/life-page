@@ -1092,12 +1092,21 @@
     z-index:95;
     display:flex;align-items:stretch;justify-content:center;gap:0;
     border-top:1px solid var(--line);border-bottom:0;
+    /* 不透明底色，不用 backdrop-filter：
+       半透明 + 模糊的画法在手机上要每帧重算背后的内容，低端机一滑就"晚半拍"——
+       位置明明没动，看着却像跟着内容走。换成实色，代价是一点毛玻璃观感，
+       换来的是"纹丝不动"。 */
     background:var(--bg);
-    background:color-mix(in srgb,var(--bg) 92%,transparent);
-    -webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);
+    /* 上面那条 .tabs 的移动端规则还留着 blur，这里显式关掉 */
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+    transform:translateZ(0);-webkit-transform:translateZ(0);will-change:transform;
     /* 左右内边距对齐正文的 980px 容器，宽屏上不会被拉成一条横跨全屏的长条 */
     padding:5px max(8px,calc((100vw - 980px)/2)) calc(4px + env(safe-area-inset-bottom))
               max(8px,calc((100vw - 980px)/2))}
+  /* 五个入口挤在手机上：字小一点、上下留白收一点，别把「我的」挤成省略号 */
+  @media(max-width:400px){
+    .tabs#navBar .tab{font-size:11.5px;letter-spacing:0;padding:10px 0 8px}
+  }
   /* 回弹不再带动固定元素：手机上把页面往上拽过头，导航条会被一起拖出屏幕 */
   html,body{overscroll-behavior-y:contain}
   .tabs#navBar .tab{flex:1;text-align:center;margin:0;padding:10px 0 8px;
@@ -1111,6 +1120,30 @@
   body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   /* 提示条原本离底 26px，正好压在导航条上——抬到导航条之上 */
   .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+
+  /* ===== 我的：所有"设置/数据/上传"都收在这一页 =====
+     以前这些散在「⋯」抽屉和一个藏起来的系统页里，找一次得先知道它藏在哪。
+     现在底部第五个入口直接写着"我的"，点进去就是一张清单。 */
+  .me-host{margin:12px 0 10px}
+  .me-host:empty{display:none}
+  .me-note{font-size:11.5px;color:var(--muted);line-height:1.75}
+  .mi-list{display:flex;flex-direction:column;margin-top:4px}
+  .mir{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    padding:13px 8px;background:transparent;border:0;border-bottom:1px solid var(--line);
+    color:var(--txt);font-family:inherit;font-size:15px;line-height:1.4;cursor:pointer;
+    border-radius:8px}
+  .mir:last-child{border-bottom:0}
+  .mir:hover,.mir:active{background:var(--panel2)}
+  .mir-i{width:22px;flex:0 0 auto;text-align:center;color:var(--muted);font-size:15px}
+  .mir-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .mir-d{font-size:11.5px;color:var(--muted)}
+  .mir-a{flex:0 0 auto;color:var(--muted);font-size:17px;opacity:.7}
+  .me-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:8px;margin:6px 0 14px}
+  .me-kv span{font-size:11px;color:var(--muted);text-align:center;padding:9px 4px;
+    border-radius:10px;background:var(--panel2);line-height:1.5}
+  .me-kv b{display:block;font-size:17px;color:var(--txt);font-weight:600;margin-bottom:1px}
+  .me-foot{font-size:11.5px;color:var(--muted);line-height:1.8;
+    border-top:1px solid var(--line);padding-top:10px}
 
   /* ===== 随手改：任何自己加进去的东西，都能原地改 ===== */
   /* 每条内容右上角一个很淡的 ⋯：手机上点它、桌面上长按或双击它，都能打开修改面板。
@@ -1269,6 +1302,22 @@
   #shellPill .sp-txt{white-space:nowrap;max-width:56vw;overflow:hidden;text-overflow:ellipsis}
   @media (max-width:520px){ #shellPill{font-size:11px;padding:7px 11px 7px 10px} }
   @media print{ #shellPill{display:none} }
+
+  /* ---- 同一条胶囊，放进「我的」页里时不再是浮标 ----
+     浮在屏角的小点只适合"随时瞄一眼"，不适合"专门去点一下"。
+     进了「我的」页，它变成一整行状态条：常显文字，右侧一个箭头，点整条就是上传。
+     颜色用面板自己的变量，跟着明暗主题走（取不到时退回深色那套）。 */
+  #shellPill.inline{position:static;right:auto;bottom:auto;left:auto;
+    display:flex;width:100%;box-sizing:border-box;justify-content:flex-start;
+    padding:12px 14px;border-radius:12px;min-height:46px;height:auto;gap:10px;font-size:13px;
+    background:var(--panel2,#17191e);border:1px solid var(--line,#2c3037);
+    color:var(--txt,#cfd0d2);box-shadow:none;opacity:1;
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+  #shellPill.inline:active{opacity:.75}
+  #shellPill.inline .sp-dot{width:8px;height:8px}
+  #shellPill.inline .sp-txt{max-width:none;flex:1;text-align:left;font-size:13px;color:var(--txt,#cfd0d2)}
+  #shellPill.inline::after{content:"›";flex:0 0 auto;font-size:17px;line-height:1;
+    color:var(--muted,#8b8d92);margin-top:-1px}
 </style>
 <noscript><style>html body{visibility:visible!important}</style></noscript>
 
@@ -1510,6 +1559,31 @@
     </div>
   </div>
 
+  <div class="page" id="p-mine">
+    <div class="card">
+      <h2>⇅ 同步与上传<span class="hsub" id="meVer"></span></h2>
+      <div class="quad-desc">改完 7 秒自动上传一次，想立刻传就点下面这一条。数据在你自己的浏览器里加密，仓库里只有一段乱码。</div>
+      <div class="me-host" id="meSyncHost"></div>
+      <div class="me-note" id="meSyncNote">口令与仓库信息只存在这台设备上；换手机要重新填一次。</div>
+    </div>
+
+    <div class="card">
+      <h2>⚙ 设置与数据</h2>
+      <div class="mi-list" id="meList">
+        <button class="mir" data-p="manage"><span class="mir-i">✎</span><span class="mir-t">数据管理<span class="mir-d">自己增删改 · 导出 data.js 留档</span></span><span class="mir-a">›</span></button>
+        <button class="mir" data-p="archive"><span class="mir-i">◫</span><span class="mir-t">全部记录存档<span class="mir-d">按时间看所有写过的东西</span></span><span class="mir-a">›</span></button>
+        <button class="mir" id="meTheme"><span class="mir-i">◐</span><span class="mir-t">明暗主题<span class="mir-d" id="meThemeD">夜里暗色，白天纸色</span></span><span class="mir-a">›</span></button>
+        <button class="mir" id="meReload"><span class="mir-i">↻</span><span class="mir-t">刷新到最新版<span class="mir-d" id="meReloadD">页面停在旧版时点这里</span></span><span class="mir-a">›</span></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>▤ 这一份里有什么</h2>
+      <div class="me-kv" id="meStats"></div>
+      <div class="me-foot">记录只存在这台设备和你的私有仓库里，不做云端托管。<br>口令不上传、也没有找回通道——忘了只能重设一句、重新传一份。</div>
+    </div>
+  </div>
+
   <div class="page" id="p-manage">
     <div class="card sync-card">
       <h2>⇅ 同步<span class="sync-dot" id="syncDot"></span></h2>
@@ -1584,16 +1658,7 @@
   <button class="tab" data-e="push">推进</button>
   <button class="tab" data-e="look">回看</button>
   <button class="tab" data-e="mind">思考</button>
-  <div class="nav-end">
-    <div class="more-wrap" id="moreWrap">
-      <button class="more-btn" id="moreBtn" title="设置与数据">⋯</button>
-      <div class="more-menu" id="moreMenu">
-        <div class="mi" data-p="manage"><span class="ic" style="color:var(--c-mind)">✎</span><span><span class="mn">数据管理</span><span class="md">自己增删改 · 导出留档</span></span></div>
-        <div class="mi" id="miTheme"><span class="ic" style="color:var(--c-study)">◐</span><span><span class="mn">明暗主题</span><span class="md">夜里暗色，白天纸色</span></span></div>
-        <div class="mi" id="miReload"><span class="ic" style="color:var(--c-diet)">↻</span><span><span class="mn">刷新到最新版</span><span class="md" id="miReloadMd">页面停在旧版时点这里</span></span></div>
-      </div>
-    </div>
-  </div>
+  <button class="tab" data-e="me">我的</button>
 </div>
 
 <!-- ====== 发布版外壳 · 口令门禁与屏角同步（由 build_publish.py 注入，勿手改 _shell 以外的东西） ======
@@ -1611,7 +1676,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1214b";
+var VER="1215";
 // 让面板也能报出版本号：手机上说"还是老样子"时，先看一眼跑的是不是新版，别再靠猜。
 try{ window.__SHELLVER=VER; }catch(e){}
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
@@ -1950,6 +2015,41 @@ function finish(warn){
   setTimeout(remoteCheck,1800);
 }
 
+/* ---------------- 看见新版就自己换代 ----------------
+   手机上这个页面可能一开好几天，浏览器也不会主动去要新文件：于是"明明改了，他还是
+   看旧版"，每次都要人手去点一下刷新。这里每 10 分钟、以及每次回到前台，问一次
+   ver.json（几十字节，禁缓存）；版本号不一样就换查询串重进，hash 里的免密凭证照旧带上。
+   正在输入、正在上传时先不动手，别把人打到一半的字或一次上传打断。 */
+function checkVer(){
+  if(!/^https?:/.test(location.protocol)) return;
+  if(PUSHING||document.hidden) return;
+  if(busyTyping()) return;
+  try{
+    fetch("ver.json?t="+Date.now(),{cache:"no-store"}).then(function(r){
+      return r.ok?r.json():null;
+    }).then(function(o){
+      if(!o||!o.v||o.v===VER) return;
+      if(PUSHING||busyTyping()) return;
+      if(verTried(o.v)) return;     // 同一个目标版本最多试两次，CDN 没跟上时别来回刷
+      var qs=location.search.replace(/([?&])v=[^&]*/,"$1v="+o.v);
+      if(!/[?&]v=/.test(qs)) qs=(qs?qs+"&":"?")+"v="+o.v;
+      qs+=(qs.indexOf("?")>=0?"&":"?")+"r="+Date.now();
+      location.replace(location.pathname+qs+(location.hash||""));
+    }).catch(function(){});
+  }catch(e){}
+}
+function verTried(v){
+  try{
+    var s=JSON.parse(sessionStorage.getItem("sg-vtry")||"{}");
+    if(s.v===v){ if(s.n>=2) return true; s.n=s.n+1; }
+    else s={v:v,n:1};
+    sessionStorage.setItem("sg-vtry",JSON.stringify(s));
+    return false;
+  }catch(e){ return false; }
+}
+setInterval(checkVer,600000);
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(checkVer,1200); });
+
 /* 免密入口：凭证可以跟在 #k= 后面（base64url）。
    有的机型把网页加到桌面后，每次重开都清空本地存储，等于每次都是新设备。
    把凭证放进 URL 就绕过了存储——# 后面的内容浏览器不会发给服务器，GitHub 侧看不到。 */
@@ -2066,20 +2166,53 @@ async function remoteCheck(){
   }catch(e){ /* 离线很正常，不打扰 */ }
 }
 
-/* ---------------- 屏角胶囊 ---------------- */
-function mountPill(){
-  if(document.getElementById("shellPill")) return;
-  var p=document.createElement("div");
+/* ---------------- 同步那一条：屏角小点 / 「我的」页里的一行 ----------------
+   同一条胶囊有两个落点：
+     · 「我的」页里有 #meSyncHost → 放进去，当一整行状态条（常显文字，点一下＝上传）
+     · 没有（其它页、本地双击打开）→ 回到屏角当一颗小点
+   面板整页重绘会把 body 里的 host 换掉，所以下面用观察器盯着，随时补挂回去。 */
+var PILL_CRON=false, MO_T=null;
+function pillNode(){
+  var p=document.getElementById("shellPill");
+  if(p) return p;
+  p=document.createElement("div");
   p.id="shellPill";
   p.innerHTML='<span class="sp-dot"></span><span class="sp-txt">同步</span>';
   p.onclick=onPill;
-  document.documentElement.appendChild(p);
-  paintPill();
-  setInterval(paintPill,15000);
-  // 双向自动：每半分钟探一次云端，回前台也立刻探一次
-  setInterval(function(){ remoteCheck(); },30000);
-  document.addEventListener("visibilitychange",function(){ if(!document.hidden) remoteCheck(); });
+  PILL_SIG="";                       // 新节点没有旧样式，状态缓存要清掉，否则第一帧不重画
+  return p;
 }
+function ensurePill(){
+  var p=pillNode(), host=document.getElementById("meSyncHost");
+  if(host){
+    if(p.parentNode!==host) host.appendChild(p);
+    if(!p.classList.contains("inline")){
+      p.classList.add("inline"); p.classList.remove("calm"); PILL_SIG=""; paintPill();
+    }
+  }else{
+    if(p.parentNode!==document.documentElement) document.documentElement.appendChild(p);
+    if(p.classList.contains("inline")){
+      p.classList.remove("inline"); p.classList.remove("calm"); PILL_SIG="";
+    }
+  }
+  if(!PILL_CRON){
+    PILL_CRON=true;
+    setInterval(paintPill,15000);
+    // 双向自动：每半分钟探一次云端，回前台也立刻探一次
+    setInterval(function(){ remoteCheck(); },30000);
+    document.addEventListener("visibilitychange",function(){ if(!document.hidden) remoteCheck(); });
+  }
+  return p;
+}
+function mountPill(){ ensurePill(); }
+/* 面板一重绘，host 就是新的空 div，胶囊跟着旧 DOM 一起没了——盯住结构变化补挂。
+   渲染时一天要动几百次节点，所以合并到一次延时里做。 */
+try{
+  new MutationObserver(function(){
+    if(MO_T) return;
+    MO_T=setTimeout(function(){ MO_T=null; try{ ensurePill(); }catch(e){} },80);
+  }).observe(document.documentElement,{childList:true,subtree:true});
+}catch(e){}
 function liveHash(){
   try{ if(window._syncAPI&&window._syncAPI.snapshot) return H(JSON.stringify(window._syncAPI.snapshot())); }catch(e){}
   return "";
@@ -2110,17 +2243,19 @@ function syncMetaFromStore(){
 }
 function paintPill(){
   var p=document.getElementById("shellPill"); if(!p) return;
-  var d=p.firstChild, t=p.lastChild;
+  // 行内版（在「我的」页里）：一直带文字，因为这一页就是专门来点它的；
+  // 浮标版：收成一颗点，有事才说话。
+  var inl=p.classList.contains("inline"), quiet=!inl;
   if(!PUSHING) syncMetaFromStore();
-  if(ERRMSG&&Date.now()-ERRT<9000){ setPill("err",txt(ERRMSG,30),false); return; }
-  if(PUSHING){ setPill("busy","同步中…",false); return; }
-  if(!cfg.repo||!cfg.token){ setPill("warn","未连接云端",false); return; }
+  if(ERRMSG&&Date.now()-ERRT<9000){ setPill("err",txt(ERRMSG,30),quiet); return; }
+  if(PUSHING){ setPill("busy","同步中…",quiet); return; }
+  if(!cfg.repo||!cfg.token){ setPill("warn",inl?"还没连云端 · 去「数据管理」里填一次":"未连接云端",quiet); return; }
   var lh=liveHash(), dirty=!!(lh&&META.lastHash&&lh!==META.lastHash);
   // 有改动不说"点此上传"——上传本来就是自动的，说出来只会变成一句常驻的催促。
   // 这里只留一颗点，改完 7 秒内会自己传，传完变成"已同步"再说一句，几秒后又收回成点。
-  if(dirty){ setPill("warn","",true); return; }
-  if(REMOTE_NEW){ setPill("warn","",true); return; }
-  setPill("ok","已同步"+(META.lastUp?" · "+ago(META.lastUp):""),false);
+  if(dirty){ setPill("warn",inl?"有改动没传 · 点这里马上传":"",quiet); return; }
+  if(REMOTE_NEW){ setPill("warn",inl?"云端有新内容 · 点这里收下来":"",quiet); return; }
+  setPill("ok","已同步"+(META.lastUp?" · "+ago(META.lastUp):""),quiet);
 }
 
 /* 胶囊的统一出口：同一个状态不重复刷，文字只在变化后露几秒就收回成一颗点。
@@ -2137,6 +2272,8 @@ function setPill(cls,txtStr,calm){
   clearTimeout(PILL_T);
   if(calm){ p.classList.add("calm"); return; }
   p.classList.remove("calm");
+  // 行内版不收回：整页就这一条，收成个小点反而看不懂
+  if(p.classList.contains("inline")) return;
   PILL_T=setTimeout(function(){
     p.classList.add("calm");          // 说完就收，别一直挂着
     PILL_SIG="";                      // 下次同样的状态还能再次露面
@@ -2257,6 +2394,7 @@ function toast(msg){
 window.__SHELL={start:start, seal:seal, unseal:unseal, hash:H, normRepo:normRepo,
   mergeSnap:mergeSnap, remoteHasNew:remoteHasNew,
   paint:function(){ paintPill(); },   // 自测用：立刻重画胶囊，不用等 15 秒的定时器
+  mount:function(){ try{ ensurePill(); }catch(e){} },   // 自测用：手动补挂一次
   state:function(){ return {cfg:cfg, meta:META, pass:!!pass, booted:booted, remoteNew:REMOTE_NEW}; },
   push:doPush, pull:doPull, gate:function(){ return G; }};
 })();
@@ -2593,17 +2731,17 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     {e:"today",label:"今天",views:[["home","今日"],["brief","内参"]]},
     {e:"push", label:"推进",views:[["goals","目标"],["action","行动"],["ideas","灵感"]]},
     {e:"look", label:"回看",views:[["log","记录"],["archive","存档"],["body","身体"],["overview","总览"]]},
-    {e:"mind", label:"思考",views:[["net","知识网"],["advisor","专家"]]}
+    {e:"mind", label:"思考",views:[["net","知识网"],["advisor","专家"]]},
+    // 第五个入口：不是"再看一眼什么"，而是"管这个面板本身"。
+    // 数据管理、上传、主题、换版本都收在这里，省得再藏进一个小抽屉。
+    {e:"me", label:"我的",views:[["mine","设置"]]}
   ];
   const BY={}; NAV.forEach(n=>{ n.views.forEach(v=>{ BY[v[0]]=n.e; }); BY[n.e]=null; });
-  const moreWrap=document.getElementById("moreWrap");
-  const moreBtn=document.getElementById("moreBtn");
-  const moreMenu=document.getElementById("moreMenu");
+  BY["manage"]="me";          // 数据管理挂在「我的」底下：进去时「我的」亮着，不会让人失向
   const subBar=document.getElementById("subBar");
   const navBar=document.getElementById("navBar");
   // 每个入口上次停在哪一面：点"推进"回去接上，不用每次从目标重新走
   const mem=window.__navMem||(window.__navMem={});
-  function closeMenu(){moreWrap.classList.remove("open");moreMenu.classList.remove("open");}
 
   function go(p){
     if(BY[p]===null||BY[p]===undefined){        // 传进来的是入口名（点一级标签）
@@ -2611,14 +2749,14 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
       if(hit) p=mem[p]||hit.views[0][0];
     }
     if(!document.getElementById("p-"+p)) p="home";
-    // BY[p] 为 undefined = 这页不属于任何一个时间面（数据管理就是），此时四个一级都不亮
     const entry=BY[p], n=entry?NAV.find(x=>x.e===entry):null;
-    if(entry) mem[entry]=p;
+    // 「我的」不记上次停在哪：它只有一个面，点了就该看到那张清单。
+    // （数据管理虽然也算「我的」，但它自己是个深页，不占入口的记忆位）
+    if(entry&&entry!=="me") mem[entry]=p;
     document.querySelectorAll(".page").forEach(x=>x.classList.remove("on"));
     document.getElementById("p-"+p).classList.add("on");
     navBar.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",!!entry&&b.dataset.e===entry));
-    moreBtn.classList.toggle("cur",!entry);   // 在系统页（数据管理）时，抽屉按钮自己亮起来，别让人失向
-    // 二级只在这个入口有多面时出现；只有一面（如数据管理在抽屉里）就不占地方
+    // 二级只在这个入口有多面时出现；只有一面（如数据管理）就不占地方
     if(n&&n.views.length>1){
       subBar.classList.add("on");
       subBar.innerHTML=n.views.map(v=>{
@@ -2638,30 +2776,52 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
     window._curPage=p;
     try{ history.replaceState(null,"", p==="home"?location.pathname:("#"+p)); }catch(e){}
     if(!window.__keepScroll) window.scrollTo({top:0,behavior:"smooth"});
-    closeMenu();
+    if(p==="mine"&&window._paintMine){ try{ window._paintMine(); }catch(e){} }
   }
 
   navBar.querySelectorAll(".tab").forEach(b=>{ b.onclick=()=>go(b.dataset.e); });
-  document.querySelectorAll('.more-menu .mi[data-p]').forEach(x=>{ x.onclick=()=>go(x.dataset.p); });
-  const miTheme=document.getElementById("miTheme");
-  if(miTheme) miTheme.onclick=()=>{ closeMenu(); const tb=document.getElementById("themeBtn"); if(tb) tb.click(); };
+  const meList=document.getElementById("meList");
+  if(meList) meList.querySelectorAll(".mir[data-p]").forEach(x=>{ x.onclick=()=>go(x.dataset.p); });
+  const meTheme=document.getElementById("meTheme");
+  if(meTheme) meTheme.onclick=()=>{
+    const tb=document.getElementById("themeBtn"); if(tb) tb.click();
+    paintMine();
+  };
   // 强制刷新：浏览器把旧页面留在缓存里时，光"重开"没用——换个查询串才会重新下载。
   // 免密入口的凭证在 #hash 里，换查询串带不过去，所以这里把 hash 原样接上。
-  const miReload=document.getElementById("miReload");
-  if(miReload) miReload.onclick=()=>{
-    closeMenu();
-    const md=document.getElementById("miReloadMd");
+  const meReload=document.getElementById("meReload");
+  if(meReload) meReload.onclick=()=>{
+    const md=document.getElementById("meReloadD");
     if(md) md.textContent="正在取最新版…";
     const q="?r="+Date.now()+(location.search.indexOf("nv=1")>=0?"&nv=1":"");
     try{ location.replace(location.pathname+q+(location.hash||"")); }
     catch(e){ location.href=location.pathname+q+(location.hash||""); }
   };
-  const miReloadMd=document.getElementById("miReloadMd");
-  if(miReloadMd&&window.__SHELLVER) miReloadMd.textContent="当前 v"+window.__SHELLVER;
+
+  // 「我的」页上要显示的动态内容：版本号、当前主题、这一份里有多少东西。
+  // 每次切进这一页都重画一遍——数据可能刚被改过。
+  function paintMine(){
+    const v=document.getElementById("meVer");
+    if(v) v.textContent=window.__SHELLVER?("页面 v"+window.__SHELLVER):"";
+    const td=document.getElementById("meThemeD");
+    if(td) td.textContent=document.body.getAttribute("data-theme")==="light"?"当前：纸色（白天）":"当前：暗色（夜里）";
+    const rd=document.getElementById("meReloadD");
+    if(rd&&!rd.__busy) rd.textContent=window.__SHELLVER?("当前 v"+window.__SHELLVER+" · 点了才重新下载"):"页面停在旧版时点这里";
+    const s=document.getElementById("meStats");
+    if(s){ try{
+      const rows=[["记录",E],["四象限",QUADRANT],["便签",NOTES],["提醒",REMINDERS],
+                  ["目标",GOALS],["灵感",IDEAS],["知识点",CONCEPTS],["指导",ADVICE]];
+      s.innerHTML=rows.map(r=>'<span><b>'+((r[1]||[]).length)+'</b>'+r[0]+'</span>').join("");
+    }catch(e){} }
+    // 双击本机文件打开时没有外壳：说清楚这时候是没有云同步的，别让人以为改动已经传上去了
+    const note=document.getElementById("meSyncNote");
+    if(note&&!window.__SHELL) note.textContent="现在是从本机文件打开的：改动只存在这台电脑的浏览器里，不会上传。手机上打开线上地址才有同步。";
+  }
+  paintMine();
+  window._paintMine=paintMine;
+
   const g4m=document.getElementById("g4more");
   if(g4m) g4m.onclick=()=>{ go("look"); try{ window.scrollTo({top:0,behavior:"smooth"}); }catch(e){} };
-  moreBtn.onclick=(e)=>{e.stopPropagation();const op=moreWrap.classList.toggle("open");moreMenu.classList.toggle("open",op);};
-  gOn(document,"click",(e)=>{ if(!moreWrap.contains(e.target)) closeMenu(); });
 
   window._goPanel=go; // 供记录页、便签升格等处跳转调用
   window._navEntry=()=>BY[window._curPage]||null;
@@ -5855,8 +6015,8 @@ window._renderGoals=renderGoals;
     if(!el.__b){
       el.__b=1;
       el.onclick=function(){
-        const mi=document.querySelector('.more-menu .mi[data-p="manage"]');
-        if(mi) mi.click();
+        // 点状态点＝去「我的」→ 数据管理，看同步详情（以前要先进抽屉再点一下）
+        if(window._goPanel){ try{ window._goPanel("manage"); }catch(e){} }
         setTimeout(function(){
           const c=document.querySelector(".sync-card");
           if(c&&c.scrollIntoView) c.scrollIntoView({behavior:"smooth",block:"center"});
