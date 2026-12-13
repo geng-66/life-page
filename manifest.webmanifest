@@ -1,0 +1,17 @@
+{
+  "name": "生活记录",
+  "short_name": "生活",
+  "description": "私人生活记录面板（记录以密文存放）",
+  "lang": "zh-CN",
+  "start_url": "./index.html?v=1213c",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0e11",
+  "theme_color": "#0d0e11",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
