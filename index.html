@@ -986,6 +986,20 @@
   .sync-note{font-size:11px;color:var(--muted);opacity:.85;line-height:1.8;margin-top:11px}
   @media(max-width:560px){ .sync-fields{grid-template-columns:1fr} }
 </style>
+<!-- ====== 添加到主屏幕：图标与外观 ======
+     这一块只出现在发布版（build_publish.py 注入），本地版不需要。
+     手机"添加到主屏幕"后靠这些变成独立图标、全屏打开、没有地址栏。
+     status-bar-style 用 black 而不是 black-translucent：后者会让内容顶到状态栏底下，
+     面板顶部那行标题会被时间/信号压住。 -->
+<meta name="theme-color" content="#0d0e11">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="生活记录">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+
 <!-- ====== 发布版外壳 · 样式（由 build_publish.py 注入 head，勿手改 _shell 以外的东西） ====== -->
 <style>
   /* 未解锁前整页不可见。
