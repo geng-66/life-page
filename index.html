@@ -118,6 +118,13 @@
   .tstrip .ts-badge{background:color-mix(in srgb,var(--c-exercise) 15%,transparent);
     color:var(--c-exercise);border-radius:20px;padding:1px 8px;font-size:10.5px;font-weight:600;letter-spacing:0}
   .tstrip .ts-quiet{color:var(--muted)}
+  .tstrip .ts-txt{color:var(--txt)}
+  /* 近 7 天七个小格：断一天只是空一格，不会像"连续天数"那样整体清零。
+     清零式计数是习惯类产品最常见的劝退设计——断一次，前面的全没了，人就不回来了。 */
+  .tstrip .ts-dots{display:inline-flex;align-items:center;gap:3px;margin-left:6px}
+  .tstrip .ts-dots i{display:block;width:5px;height:12px;border-radius:2.5px;background:var(--line)}
+  .tstrip .ts-dots i.on{background:var(--c-exercise)}
+  .tstrip .ts-dots i.now{outline:1px solid color-mix(in srgb,var(--c-exercise) 50%,transparent);outline-offset:1px}
   /* 回执弹入：记录这个动作要在 0.3 秒内被"接住"，否则它永远只是个事务 */
   @keyframes qnpop{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
   .qnr.pop{animation:qnpop .3s cubic-bezier(.2,.9,.3,1)}
@@ -1489,7 +1496,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213h";
+var VER="1213i";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -2785,27 +2792,50 @@ if(E.some(e=>e.source==="demo")) document.getElementById("demoTip").style.displa
   document.getElementById("glance").innerHTML=g.map(x=>`<div class="g"><div class="v">${esc(String(x.v))}</div><div class="k">${esc(x.k)} · ${esc(x.u)}</div></div>`).join("");
 })();
 
-// 今日条：一进来先说"你已经做了什么"。
-// 行为上最要紧的不是提醒，是让人有个"我已经在推进"的自我印象——
-// 有这个印象才愿意再记一条。空着的时候也不催，只说"说一句就开了头"。
+// 今日条：一进来先说"你已经做了什么"，而不是"你还欠什么"。
+// 三条证据支撑这个设计：
+// 1) 累积可见（七个小格）比"连续 N 天"稳——断一天只空一格，不清零；
+// 2) 断签是常态，"及时恢复"比"不断"更能预测长期坚持，所以回来那天要先被欢迎；
+// 3) 靠近的动作要被立刻接住（回执 + 今天第几条），远处的目标不该天天挂在眼前。
 (function(){
   const el=document.getElementById("todayStrip"); if(!el) return;
   const today=locDay();
-  const n=E.filter(e=>e.date===today).length;
-  // 连续天数：从今天往前数；今天还没记就从昨天起算，当天没开面板不算断
   const dset=new Set(E.map(e=>e.date));
-  let streak=0, cur=new Date(today+"T00:00:00");
-  if(!dset.has(today)) cur.setDate(cur.getDate()-1);
-  for(;;){ const k=locDay(cur); if(dset.has(k)){ streak++; cur.setDate(cur.getDate()-1); } else break; }
+  const n=E.filter(e=>e.date===today).length;
+
+  // 近 7 天：从 6 天前到今天
+  const week=[];
+  for(let i=6;i>=0;i--){ const d=new Date(today+"T00:00:00"); d.setDate(d.getDate()-i); week.push(locDay(d)); }
+  const bars=week.map((d,i)=>{
+    const on=dset.has(d), now=(i===6);
+    return '<i class="'+(on?"on":"")+(now?" now":"")+'" title="'+(on?d.slice(5)+" 记了":d.slice(5)+" 空着")+'"></i>';
+  }).join("");
+
+  // 连续天数：从今天往前数；今天还没记就从昨天起算，当天没开面板不算断
+  let streak=0, c=new Date(today+"T00:00:00");
+  if(!dset.has(today)) c.setDate(c.getDate()-1);
+  for(;;){ const k=locDay(c); if(dset.has(k)){ streak++; c.setDate(c.getDate()-1); } else break; }
+
+  // 上一次记录距今几天——用来判断"是不是隔了几天才回来"
+  const past=[...dset].filter(d=>d<today).sort();
+  const last=past.length?past[past.length-1]:null;
+  const gap=last?Math.round((new Date(today+"T00:00:00")-new Date(last+"T00:00:00"))/86400000):0;
+
   let h="";
-  if(!n){
+  if(!n&&gap>=3){
+    // 隔了几天再回来，第一句必须是"回来就好"。
+    // 沉默归零等于告诉人"你之前白干了"，那他就真的不回来了。
+    h='<span class="ts-txt">隔了 '+gap+' 天 · 说一句就续上</span>';
+  }else if(!n){
     h='<span class="ts-quiet">今天还空着 · 说一句就开了头</span>';
   }else{
-    h='今天已记 <b>'+n+'</b> 条';
+    h='<span class="ts-txt">今天已记 <b>'+n+'</b> 条</span>';
     if(n===1) h+='<span class="ts-quiet">· 开了个头</span>';
     else if(n>=8) h+='<span class="ts-quiet">· 今天很能记</span>';
     else if(n>=4) h+='<span class="ts-quiet">· 节奏在</span>';
   }
+  // 一条记录都没有过的新用户，先不摆七个空格（那更像一份空成绩单）
+  if(dset.size) h+='<span class="ts-dots">'+bars+'</span>';
   if(streak>=2) h+='<span class="ts-badge">连续 '+streak+' 天</span>';
   el.innerHTML=h;
 })();
