@@ -1388,7 +1388,7 @@ var K_CFG="life-sync-gh", K_PASS="life-sync-pass", K_META="life-sync-meta",
     K_OVR="life-base-override", K_OV="life-edits-v1";
 // 版本号：改了这一行，手机下次打开会自动跳到 ?v=新版本 去取新文件，绕开浏览器缓存。
 // 手机浏览器最爱把旧页面留好几天，不这么做会一直在跑老逻辑（老的还是覆盖式，越同步越乱）。
-var VER="1213d";
+var VER="1213e";
 var ITER=210000;                          // 从 index.html 读，见 build_publish.py
 var API="https://api.github.com";
 var JUST="sg-just-synced";
@@ -1725,13 +1725,47 @@ function finish(warn){
   setTimeout(remoteCheck,1800);
 }
 
+/* 免密入口：凭证可以跟在 #k= 后面（base64url）。
+   有的机型把网页加到桌面后，每次重开都清空本地存储，等于每次都是新设备。
+   把凭证放进 URL 就绕过了存储——# 后面的内容浏览器不会发给服务器，GitHub 侧看不到。 */
+function urlCred(){
+  try{
+    var m=(location.hash||"").match(/[#&]k=([^&]+)/);
+    if(!m) return null;
+    var s=m[1].replace(/-/g,"+").replace(/_/g,"/");
+    while(s.length%4) s+="=";
+    var o=JSON.parse(decodeURIComponent(escape(atob(s))));
+    if(!o||!o.r||!o.t) return null;
+    return o;
+  }catch(e){ return null; }
+}
+
 function start(){
+  // ?nv=1：免密入口专用。摘掉 manifest，让"添加到桌面"记的是当前这条带凭证的地址，
+  // 而不是 manifest 里的 start_url（那条不带凭证，装成 PWA 就会每次启动都回到门禁页）。
+  if(/[?&]nv=1/.test(location.search)){
+    try{
+      var lk=document.querySelector('link[rel="manifest"]');
+      if(lk&&lk.parentNode) lk.parentNode.removeChild(lk);
+    }catch(e){}
+  }
+  // 免密入口最优先：URL 里带了凭证就先落到本地，后面所有逻辑照旧
+  var uc=urlCred();
+  if(uc){
+    var cur=jget(K_CFG,{});
+    if(!cur.repo||cur.repo!==uc.r||cur.token!==uc.t){
+      lsSet(K_CFG,JSON.stringify({repo:uc.r,token:uc.t,path:uc.y||"life-sync.json",
+        branch:uc.b||"main",auto:uc.a!==false}));
+    }
+    if(uc.p&&lsGet(K_PASS)!==uc.p) lsSet(K_PASS,uc.p);
+  }
   // 版本自检：老页面留在缓存里会一直跑旧逻辑，这里换版本就带参数重进一次，强制取新文件。
+  // 跳转必须带上 hash，否则免密入口一升级就断了。
   var seen=lsGet("sg-ver");
   if(seen!==VER){
     lsSet("sg-ver",VER);
     if(!/[?&]v=/.test(location.search)){
-      try{ location.replace(location.pathname+"?v="+VER); return; }catch(e){}
+      try{ location.replace(location.pathname+"?v="+VER+(location.hash||"")); return; }catch(e){}
     }
   }
   // 刚在本页下拉过并 reload：本机已是云端那份，别再拉一次（也避免离线时拉不动）
